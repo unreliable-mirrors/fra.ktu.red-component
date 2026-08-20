@@ -26,7 +26,8 @@ export type ShaderType =
   | "mask_from"
   | "bayer_dithering"
   | "primary_dithering"
-  | "outer_stroke";
+  | "outer_stroke"
+  | "bichromatic_split";
 export type ModulatorType = "lfo" | "random" | "ring" | "compressor";
 
 export const AVAILABLE_LAYERS: LayerType[] = ["background", "video", "camera"];
@@ -58,6 +59,7 @@ export const AVAILABLE_SHADERS: ShaderType[] = [
   "bayer_dithering",
   "primary_dithering",
   "outer_stroke",
+  "bichromatic_split",
 ];
 export const AVAILABLE_MODULATORS: ModulatorType[] = [
   "lfo",
@@ -78,6 +80,7 @@ export const CATEGORIZED_SHADERS: Record<string, ShaderType[]> = {
     "brightness_posterize",
     "palette_recolour",
     "adjustment",
+    "bichromatic_split",
   ],
   distortion: ["montecarlo", "pixelate", "scramble", "blur", "hsb_blur"],
   stylize: [

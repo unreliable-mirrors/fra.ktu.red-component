@@ -105,6 +105,10 @@ import {
   OuterStrokeShader,
   type OuterStrokeShaderState,
 } from "../layers/shaders/outer_stroke/outer_stroke_shader.js";
+import {
+  BichromaticSplitShader,
+  type BichromaticSplitShaderState,
+} from "../layers/shaders/bichromatic_split/bichromatic_split_shader.js";
 
 export const subscribeToShaderUpdates = (sceneStateId: string) => {
   DataStore.getInstance().setStore(
@@ -326,6 +330,13 @@ export const subscribeToShaderUpdates = (sceneStateId: string) => {
               shaderInstance = new OuterStrokeShader(
                 sceneStateId,
                 shader as OuterStrokeShaderState,
+                sceneStateId + ".shaders",
+              );
+              break;
+            case "bichromatic_split":
+              shaderInstance = new BichromaticSplitShader(
+                sceneStateId,
+                shader as BichromaticSplitShaderState,
                 sceneStateId + ".shaders",
               );
               break;
