@@ -334,6 +334,27 @@ describe("a file that is opened over what is open", () => {
   });
 });
 
+describe("a picture that is there too late", () => {
+  const SAME = {
+    "another picture before the first one is there": "original",
+    "another picture before the GIF is there": "original",
+    "no picture before the first one is there": "no picture",
+    "a removed layer before its picture is there": "original",
+  };
+  for (const [late, expected] of Object.entries(SAME)) {
+    test(`isn't shown, and not kept: ${late}`, () => {
+      expect(differing(draw(expected), draw(late), ROUNDING)).toBe(0);
+      expect(drawings[late]!.stillLoaded).toEqual([]);
+    });
+  }
+
+  test("stays where another layer has it too", () => {
+    const late =
+      "another picture before one is there that the next layer has too";
+    expect(differing(draw("two layers"), draw(late), ROUNDING)).toBe(0);
+  });
+});
+
 describe("the order of the layers", () => {
   test("the upper one covers the lower one", () => {
     const { width, pixels } = draw("two layers");

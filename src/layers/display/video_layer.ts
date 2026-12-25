@@ -1,5 +1,4 @@
 import {
-  Assets,
   Sprite,
   Texture,
   Ticker,
@@ -10,11 +9,12 @@ import { getCount } from "../../helpers/ids.js";
 import { DataStore, EventDispatcher } from "../../index.js";
 import type { LayerState } from "../ilayer.js";
 import { DisplayLayer, type DisplayLayerState } from "./display_layer.js";
-import { GifSprite } from "pixi.js/gif";
+import { GifSprite, type GifSource } from "pixi.js/gif";
 import {
   getAsset,
   getVideoAssetInstanceSrc,
   isVideoAsset,
+  loadIfWanted,
 } from "../../helpers/assets.js";
 
 export type VideoLayerState = DisplayLayerState & {
@@ -37,6 +37,8 @@ export class VideoLayer extends DisplayLayer {
   videoElement?: HTMLVideoElement;
   content?: string;
   playingBefore: boolean = false;
+  /** Changes with each choice of a picture, so that a load can tell whether its picture is still the chosen one. */
+  private choice: number = 0;
   private pendingPausedSeekTime?: number;
   private pausedSeekFlushInFlight: boolean = false;
   private pausedSeekStartTime?: number;
@@ -320,6 +322,15 @@ export class VideoLayer extends DisplayLayer {
     stage.addChildAt(sprite, position);
   }
 
+  /** Loads the picture that was just chosen. Undefined if another was chosen, or the layer removed, in the meantime. */
+  private loadChosen<Loaded>(address: string): Promise<Loaded | undefined> {
+    const choice = ++this.choice;
+    return loadIfWanted<Loaded>(
+      address,
+      () => choice === this.choice && !!this.mainSprite,
+    );
+  }
+
   innerRepaint() {
     const content =
       this._state.imageHash &&
@@ -341,9 +352,8 @@ export class VideoLayer extends DisplayLayer {
         content.startsWith("data:image/gif;") ||
         content.indexOf(".gif") >= 0
       ) {
-        Assets.load(content).then((tex) => {
-          // The layer was removed in the meantime.
-          if (!this.mainSprite) return;
+        this.loadChosen<GifSource>(content).then((tex) => {
+          if (!tex) return;
           this.replaceSprite(
             new GifSprite({
               source: tex,
@@ -373,9 +383,8 @@ export class VideoLayer extends DisplayLayer {
               `${this.sceneStateId}:${this._state.id}:${this._state.imageHash}`,
             )
           : content;
-        const texturePromise = Assets.load<Texture>(textureSrc);
-        texturePromise.then((resolvedTexture: Texture) => {
-          if (!this.mainSprite) return;
+        this.loadChosen<Texture>(textureSrc).then((resolvedTexture) => {
+          if (!resolvedTexture) return;
           this.replaceSprite(Sprite.from(resolvedTexture));
           this.reposition();
           this.applyPlaybackSpeed();
@@ -384,6 +393,7 @@ export class VideoLayer extends DisplayLayer {
       }
       this.content = content;
     } else if (this.content) {
+      this.choice++;
       this.replaceSprite(new Sprite());
       this.content = undefined;
     }

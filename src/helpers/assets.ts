@@ -1,4 +1,5 @@
 import { md5 } from "js-md5";
+import { Assets } from "pixi.js";
 import { DataStore } from "../ktu/ui/core/data_store.js";
 
 export const ASSETS_CLIENTS: Record<string, number[]> = {};
@@ -21,6 +22,47 @@ export const getAsset = (
     ASSETS_CLIENTS[key].push(layerId);
   }
   return assetsMap[key];
+};
+
+/** How many layers wait for what is at each address. */
+const waiting = new Map<string, number>();
+/** The addresses whose content was shown, or was loaded by somebody else. */
+const kept = new Set<string>();
+
+/**
+ * Loads what is at an address. By then it may not be wanted any more: this gives undefined, and what was loaded in vain
+ * is let go of, unless something else has it too.
+ */
+export const loadIfWanted = async <Loaded>(
+  address: string,
+  isWanted: () => boolean,
+): Promise<Loaded | undefined> => {
+  if (Assets.cache.has(address)) {
+    kept.add(address);
+  }
+  waiting.set(address, (waiting.get(address) ?? 0) + 1);
+  let loaded: Loaded;
+  try {
+    loaded = await Assets.load<Loaded>(address);
+  } catch (error) {
+    if (isWanted()) throw error;
+    return undefined;
+  } finally {
+    const left = waiting.get(address)! - 1;
+    if (left > 0) {
+      waiting.set(address, left);
+    } else {
+      waiting.delete(address);
+    }
+  }
+  if (isWanted()) {
+    kept.add(address);
+    return loaded;
+  }
+  if (!waiting.has(address) && !kept.has(address)) {
+    await Assets.unload(address);
+  }
+  return undefined;
 };
 
 export const isVideoAsset = (content: string): boolean => {

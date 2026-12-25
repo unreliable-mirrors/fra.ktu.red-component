@@ -64,9 +64,13 @@ const hasPicture = (layer: any): boolean =>
 
 /** The picture that arrives after all others, if the scene has one. */
 let lastPicture: string | undefined;
+/** While this is there, no picture that begins to load arrives before it is done. */
+let held: Promise<void> | undefined;
 const load = Assets.load.bind(Assets) as (address: string) => Promise<any>;
 (Assets as any).load = async (address: string) => {
+  const heldUntil = held;
   const loaded = await load(address);
+  await heldUntil;
   if (address === lastPicture) {
     await until("the other pictures", () =>
       layers().every(
@@ -157,14 +161,19 @@ const draw = async (request: SceneRequest) => {
     for (const field of request.without ?? []) delete thing[field];
   }
   const asGiven = JSON.stringify(scene);
+  let release = () => {};
+  if (request.startsSlowly) {
+    held = new Promise((resolve) => (release = resolve));
+  }
   store.setStore(SCENE, scene);
+  held = undefined;
 
   const pictures = () =>
     until("the pictures", () => {
       showFrame();
       return layers().every(hasPicture);
     });
-  await pictures();
+  if (!request.startsSlowly) await pictures();
   showFrames();
   if (!request.opened) {
     const update = () => {
@@ -186,14 +195,24 @@ const draw = async (request: SceneRequest) => {
       if (change === "removed") return false;
       const { picture, ...fields } = change;
       Object.assign(layer, fields);
-      if (picture) {
-        scene.assets[picture] = picture;
-        layer.imageHash = picture;
-      }
+      if (picture) scene.assets[picture] = picture;
+      if (picture !== undefined) layer.imageHash = picture;
       return true;
     });
     store.setStore(`${SCENE}.layers`, changed);
     store.touchIds(`${SCENE}.layers`);
+    if (request.startsSlowly) {
+      const startPictures = request.layers.map(({ picture }) => picture);
+      await until("the pictures that were chosen later", () =>
+        layers().every(
+          (layer) =>
+            startPictures.includes(layer._state.imageHash) || hasPicture(layer),
+        ),
+      );
+      release();
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      await pictures();
+    }
     // A new picture takes a while. Anything else has to be right in the very next frame.
     if (request.then.some((change) => change !== "removed" && change.picture)) {
       await new Promise((resolve) => setTimeout(resolve, 100));
@@ -232,6 +251,15 @@ const draw = async (request: SceneRequest) => {
     width,
     height,
     kept: JSON.stringify(scene) === asGiven,
+    stillLoaded: request.startsSlowly
+      ? request.layers
+          .map(({ picture }) => picture)
+          .filter(
+            (picture) =>
+              Assets.cache.has(picture) &&
+              !layers().some((layer) => layer._state.imageHash === picture),
+          )
+      : [],
     pixels: base64(pixels),
     screen: base64(context.getImageData(0, 0, width, height).data),
   };

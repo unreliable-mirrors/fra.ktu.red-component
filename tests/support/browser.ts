@@ -43,6 +43,8 @@ export type SceneRequest = {
   without?: string[];
   /** Then, once all of that is drawn, each layer gets these fields too, or is removed. */
   then?: (Partial<LayerRequest> | "removed")[];
+  /** That happens at once, and the pictures of the start arrive only after it. */
+  startsSlowly?: boolean;
   /** Then the removed layers come back, as when that is undone. */
   broughtBack?: boolean;
   /** At the end the masks lose their layer: by undoing the choice, or by choosing none. */
@@ -55,6 +57,8 @@ export type Drawing = {
   screen: Picture;
   /** Nothing in the scene was changed by drawing it. */
   kept: boolean;
+  /** Of a scene that starts slowly: the pictures of the start that no layer has now, and that are still loaded. */
+  stillLoaded: string[];
 };
 
 const BROWSERS = [
@@ -120,7 +124,7 @@ export const drawScenes = async <Name extends string>(
     const drawings = {} as Record<Name, Drawing>;
     for (const name in scenes) {
       drawing = name;
-      const { width, height, pixels, screen, kept } = await page.evaluate(
+      const { width, height, pixels, screen, ...rest } = await page.evaluate(
         (scene) => ((globalThis as any).tests as Page).draw(scene),
         scenes[name] as any,
       );
@@ -129,7 +133,11 @@ export const drawScenes = async <Name extends string>(
         height,
         pixels: Buffer.from(text, "base64"),
       });
-      drawings[name] = { picture: read(pixels), screen: read(screen), kept };
+      drawings[name] = {
+        picture: read(pixels),
+        screen: read(screen),
+        ...rest,
+      };
     }
     return { drawings, errors };
   } finally {

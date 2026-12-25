@@ -14,6 +14,11 @@ const TEST_PICTURE = asAddress(paintTestPicture());
 const MASK_PICTURE = asAddress(paintMaskPicture());
 const FLAT_PICTURE = asAddress(paintFlatPicture());
 const RECTANGLE = asAddress(paintRectangle());
+const SMALL_GIF =
+  "data:image/gif;base64,R0lGODlhAgACAIAAAAAAAP8AACwAAAAAAgACAAACAwQABQA7";
+
+/** The same picture at an address of its own, so that no other scene has loaded it already. */
+const another = (picture: string, name: string) => `${picture}#${name}`;
 
 /** For the fields whose default value is picked at random. */
 const FIXED: Record<string, object> = {
@@ -332,6 +337,38 @@ export const CHECK_SCENES: Record<string, SceneRequest> = {
     {},
     { then: ["removed", {}], broughtBack: true },
   ),
+  "no picture": { layers: [{ picture: "" }] },
+  "another picture before the first one is there": {
+    layers: [{ picture: another(FLAT_PICTURE, "replaced") }],
+    then: [{ picture: TEST_PICTURE }],
+    startsSlowly: true,
+  },
+  "another picture before the GIF is there": {
+    layers: [{ picture: SMALL_GIF }],
+    then: [{ picture: TEST_PICTURE }],
+    startsSlowly: true,
+  },
+  "no picture before the first one is there": {
+    layers: [{ picture: another(FLAT_PICTURE, "undone") }],
+    then: [{ picture: "" }],
+    startsSlowly: true,
+  },
+  "a removed layer before its picture is there": {
+    layers: [
+      { picture: another(FLAT_PICTURE, "removed") },
+      { picture: TEST_PICTURE },
+    ],
+    then: ["removed", {}],
+    startsSlowly: true,
+  },
+  "another picture before one is there that the next layer has too": {
+    layers: [
+      { picture: another(FLAT_PICTURE, "shared") },
+      { picture: another(FLAT_PICTURE, "shared"), scale: 0.5 },
+    ],
+    then: [{ picture: TEST_PICTURE }, {}],
+    startsSlowly: true,
+  },
   "mask_from that hides nothing": {
     layers: [
       {
