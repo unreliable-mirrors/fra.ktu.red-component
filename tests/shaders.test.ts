@@ -29,8 +29,6 @@ const SCREEN_TOLERANCE = 3000;
 
 /** Bugs, each with a test that fails until it is fixed. Then the test says so, and its line here has to go. */
 const KNOWN_BUGS = new Set([
-  // `DisplayLayer.reshader` doesn't know this one, and draws Pixelate.
-  "bichromatic_split does the same on a layer as on the scene",
   // It gives back the layer that shows through instead of its own.
   "mask_to at dry/wet 0 gives the original back",
   // These take colours as they are, while they come multiplied by alpha. So where a picture is transparent, light is

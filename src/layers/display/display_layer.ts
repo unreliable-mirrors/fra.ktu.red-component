@@ -99,6 +99,10 @@ import {
   OuterStrokeShader,
   type OuterStrokeShaderState,
 } from "../shaders/outer_stroke/outer_stroke_shader.js";
+import {
+  BichromaticSplitShader,
+  type BichromaticSplitShaderState,
+} from "../shaders/bichromatic_split/bichromatic_split_shader.js";
 
 export type DisplayLayerState = LayerState & {
   shaders: ShaderLayerState[];
@@ -337,6 +341,13 @@ export abstract class DisplayLayer extends BaseLayer {
             layer = new OuterStrokeShader(
               this.sceneStateId,
               shader as OuterStrokeShaderState,
+              this.sceneStateId + ".layers.!" + this._state.id + ".shaders",
+            );
+            break;
+          case "bichromatic_split":
+            layer = new BichromaticSplitShader(
+              this.sceneStateId,
+              shader as BichromaticSplitShaderState,
               this.sceneStateId + ".layers.!" + this._state.id + ".shaders",
             );
             break;
