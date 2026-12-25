@@ -172,8 +172,7 @@ describe("Random", () => {
     expect(valueAt(make("random", { salt: 5, hz: 2 }), 0.6)).toBe(second);
   });
 
-  // Known bug: it reads the field itself, though the editor offers signals for it.
-  test.failing("takes its speed from a signal", () => {
+  test("takes its speed from a signal", () => {
     const signaledFields = { hz: "scene.width" };
     const random = make("random", { salt: 5, hz: 0, signaledFields });
     expect(valueAt(random, 1)).not.toBe(valueAt(random, 0));

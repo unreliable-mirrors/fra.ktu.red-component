@@ -80,8 +80,7 @@ describe("signals that the scene defines", () => {
     expect(signal("signal.volume").getValue()).toBe(0);
   });
 
-  // Known bug: it throws, in every frame.
-  test.failing("are 0 once the modulator that stood in is gone", () => {
+  test("are 0 once the modulator that stood in is gone", () => {
     scene.store.setStore("signals.volume", { emulator: 404 });
     expect(signal("signal.volume").getValue()).toBe(0);
   });

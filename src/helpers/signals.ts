@@ -59,8 +59,8 @@ export const getSignalValue = (
               sceneStateId +
               ".modulators.!" +
               signalValue.emulator,
-          ) as IModulator
-        ).value
+          ) as IModulator | undefined
+        )?.value ?? 0
       : 0;
 };
 

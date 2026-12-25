@@ -27,7 +27,7 @@ export class RandomModulator extends BaseModulator {
         "instances." + this.sceneStateId + ".elapsedTime",
       ) || 0;
 
-    const seed = Math.floor((elapsedTime / 1000) * this._state.hz);
+    const seed = Math.floor((elapsedTime / 1000) * this.getFieldValue("hz"));
     const rand = new Rand(seed.toString() + this._state.salt);
     return rand.next();
   }
