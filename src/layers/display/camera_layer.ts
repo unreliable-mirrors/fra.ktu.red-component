@@ -22,6 +22,8 @@ export class CameraLayer extends DisplayLayer {
   private videoElement?: HTMLVideoElement;
   private streamPromise?: Promise<void>;
   private activeCameraId?: string;
+  /** The camera that was started last, whether it runs yet or not. */
+  private startingCameraId?: string;
 
   static getDefaultState(sceneStateId: string): CameraLayerState {
     return {
@@ -81,6 +83,10 @@ export class CameraLayer extends DisplayLayer {
       })
       .finally(() => {
         this.streamPromise = undefined;
+        // Another camera was chosen while this one started.
+        if (this.mainSprite && this.startingCameraId !== this._state.cameraId) {
+          void this.ensureCameraStream();
+        }
       });
 
     return this.streamPromise;
@@ -105,7 +111,11 @@ export class CameraLayer extends DisplayLayer {
   }
 
   private async startCameraStream(): Promise<void> {
+    this.startingCameraId = this._state.cameraId;
     const cameraId = await this.resolveCameraId();
+    this.startingCameraId = cameraId;
+    const isWanted = () =>
+      !!this.mainSprite && this._state.cameraId === cameraId;
 
     const constraintsToTry: MediaStreamConstraints[] = [];
     if (cameraId) {
@@ -141,6 +151,14 @@ export class CameraLayer extends DisplayLayer {
     videoElement.playsInline = true;
     videoElement.srcObject = stream;
     await videoElement.play().catch(() => undefined);
+
+    if (!isWanted()) {
+      videoElement.srcObject = null;
+      for (const track of stream.getTracks()) {
+        track.stop();
+      }
+      return;
+    }
 
     this.stream = stream;
     this.videoElement = videoElement;

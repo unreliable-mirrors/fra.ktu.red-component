@@ -48,7 +48,7 @@ const KNOWN_BUGS = new Set([
 const check = (name: string, run: () => void) =>
   (KNOWN_BUGS.has(name) ? test.failing : test)(name, run);
 
-const { drawings, errors } = await drawScenes({
+const { drawings, cameras, errors } = await drawScenes({
   ...REFERENCE_SCENES,
   ...CHECK_SCENES,
 });
@@ -352,6 +352,16 @@ describe("a picture that is there too late", () => {
     const late =
       "another picture before one is there that the next layer has too";
     expect(differing(draw("two layers"), draw(late), ROUNDING)).toBe(0);
+  });
+});
+
+describe("a camera that takes a while to start", () => {
+  test("makes way for the one that was chosen in the meantime", () => {
+    expect(cameras.chosen).toEqual(["second"]);
+  });
+
+  test("is switched off if its layer is gone", () => {
+    expect(cameras.removed).toEqual([]);
   });
 });
 

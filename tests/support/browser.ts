@@ -95,7 +95,12 @@ const bundlePage = async (): Promise<string> => {
 /** Draws each scene in a real browser, all in the same page, and gives the errors that the browser wrote. */
 export const drawScenes = async <Name extends string>(
   scenes: Record<Name, SceneRequest>,
-): Promise<{ drawings: Record<Name, Drawing>; errors: string[] }> => {
+): Promise<{
+  drawings: Record<Name, Drawing>;
+  /** The cameras that run after another one was chosen, and after the layer was removed. */
+  cameras: { chosen: string[]; removed: string[] };
+  errors: string[];
+}> => {
   const code = await bundlePage();
   const browser = await puppeteer.launch({
     executablePath: findBrowser(),
@@ -139,7 +144,11 @@ export const drawScenes = async <Name extends string>(
         ...rest,
       };
     }
-    return { drawings, errors };
+    drawing = "cameras";
+    const cameras = await page.evaluate(() =>
+      ((globalThis as any).tests as Page).chooseCameras(),
+    );
+    return { drawings, cameras, errors };
   } finally {
     await browser.close();
   }

@@ -265,6 +265,54 @@ const draw = async (request: SceneRequest) => {
   };
 };
 
-const page = { start, draw };
+/** Which cameras run after another one is chosen while the first one starts, and after a layer is removed so early. */
+const chooseCameras = async () => {
+  const streams: Record<string, MediaStream> = {};
+  let release = () => {};
+  const asked: string[] = [];
+  Object.defineProperty(navigator, "mediaDevices", {
+    value: {
+      enumerateDevices: async () =>
+        ["first", "second", "third"].map((deviceId) => ({
+          kind: "videoinput",
+          deviceId,
+        })),
+      getUserMedia: async ({ video }: any) => {
+        const id = video.deviceId.exact;
+        asked.push(id);
+        await new Promise<void>((resolve) => (release = resolve));
+        const canvas = document.createElement("canvas");
+        canvas.getContext("2d")!.fillRect(0, 0, 10, 10);
+        return (streams[id] = canvas.captureStream());
+      },
+    },
+  });
+  const isAsked = (id: string) =>
+    until(`the ${id} camera`, () => asked.includes(id));
+  const running = () =>
+    Object.keys(streams).filter((id) => streams[id]!.active);
+
+  const layer = { ...defaultsOf("camera"), id: nextId++, cameraId: "first" };
+  const { width, height } = application().canvas;
+  store.setStore(SCENE, { ...emptyScene(width, height), layers: [layer] });
+  await isAsked("first");
+  layer.cameraId = "second";
+  store.touchIds(`${SCENE}.layers`);
+  release();
+  await isAsked("second");
+  release();
+  await until("the second camera to run", () => !!layers()[0].stream);
+  const chosen = running();
+
+  layer.cameraId = "third";
+  store.touchIds(`${SCENE}.layers`);
+  await isAsked("third");
+  store.setStore(`${SCENE}.layers`, []);
+  release();
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  return { chosen, removed: running() };
+};
+
+const page = { start, draw, chooseCameras };
 export type Page = typeof page;
 (globalThis as any).tests = page;
