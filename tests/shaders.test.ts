@@ -24,8 +24,8 @@ const COLOUR_TOLERANCE = 2;
 const PIXEL_TOLERANCE = 30;
 /** Rounding, for what is compared with something drawn by the same browser. */
 const ROUNDING = 2;
-/** The screen is drawn upside down compared to an export, so the noise of some shaders falls a little differently. */
-const SCREEN_TOLERANCE = 3000;
+/** The screen is drawn upside down compared to an export, so what depends on exact coordinates can round differently. */
+const SCREEN_TOLERANCE = 600;
 
 /** Bugs, each with a test that fails until it is fixed. Then the test says so, and its line here has to go. */
 const KNOWN_BUGS = new Set([

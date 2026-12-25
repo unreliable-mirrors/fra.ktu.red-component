@@ -33,10 +33,13 @@ vec2 unmapCoord( vec2 coord )
 void main(){
     vec4 oTex = texture(uTexture, vTextureCoord);
     vec2 pixelCoord = mapCoord(vTextureCoord);
+    // The middle of the pixel, worked out exactly: the noise turns even the smallest rounding of vTextureCoord into
+    // another value, and that is rounded differently when a scene is exported than when it is shown.
+    vec2 middle = (floor(vTextureCoord * uInputSize.xy) + 0.5) / uInputSize.xy;
     vec2 newCoords = pixelCoord + vec2((
-        gold_noise(vTextureCoord * vec2(1920,1080), uTime)*uRange-
+        gold_noise(middle * vec2(1920,1080), uTime)*uRange-
         uRange / 2.0),(
-        gold_noise(vTextureCoord * vec2(1920,1080), uTime+0.1)*uRange-
+        gold_noise(middle * vec2(1920,1080), uTime+0.1)*uRange-
         uRange / 2.0));
     vec4 tex = texture2D(uTexture, unmapCoord(newCoords));
     
