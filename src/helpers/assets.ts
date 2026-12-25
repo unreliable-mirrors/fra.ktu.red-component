@@ -26,23 +26,44 @@ export const getAsset = (
 
 /** How many layers wait for what is at each address. */
 const waiting = new Map<string, number>();
-/** The addresses whose content was shown, or was loaded by somebody else. */
-const kept = new Set<string>();
+/** How many layers have what is at each address. */
+const users = new Map<string, number>();
+/** The addresses that somebody else loaded. */
+const foreign = new Set<string>();
+/** What is being unloaded. Until that is done, loading it again would give what is about to be gone. */
+const unloading = new Map<string, Promise<void>>();
+
+const unloadIfUnused = async (address: string): Promise<void> => {
+  if (waiting.has(address) || users.has(address) || foreign.has(address)) {
+    return;
+  }
+  const unloaded = Assets.unload(address).finally(() =>
+    unloading.delete(address),
+  );
+  unloading.set(address, unloaded);
+  await unloaded;
+};
 
 /**
  * Loads what is at an address. By then it may not be wanted any more: this gives undefined, and what was loaded in vain
- * is let go of, unless something else has it too.
+ * is let go of, unless something else has it too. Whoever gets it has it until `letGo`.
  */
 export const loadIfWanted = async <Loaded>(
   address: string,
   isWanted: () => boolean,
 ): Promise<Loaded | undefined> => {
-  if (Assets.cache.has(address)) {
-    kept.add(address);
+  if (
+    Assets.cache.has(address) &&
+    !waiting.has(address) &&
+    !users.has(address) &&
+    !unloading.has(address)
+  ) {
+    foreign.add(address);
   }
   waiting.set(address, (waiting.get(address) ?? 0) + 1);
   let loaded: Loaded;
   try {
+    await unloading.get(address);
     loaded = await Assets.load<Loaded>(address);
   } catch (error) {
     if (isWanted()) throw error;
@@ -56,13 +77,22 @@ export const loadIfWanted = async <Loaded>(
     }
   }
   if (isWanted()) {
-    kept.add(address);
+    users.set(address, (users.get(address) ?? 0) + 1);
     return loaded;
   }
-  if (!waiting.has(address) && !kept.has(address)) {
-    await Assets.unload(address);
-  }
+  await unloadIfUnused(address);
   return undefined;
+};
+
+/** A layer has no more use for what `loadIfWanted` gave it. The last one to say so unloads it. */
+export const letGo = (address: string): void => {
+  const left = (users.get(address) ?? 0) - 1;
+  if (left > 0) {
+    users.set(address, left);
+  } else {
+    users.delete(address);
+    void unloadIfUnused(address);
+  }
 };
 
 export const isVideoAsset = (content: string): boolean => {

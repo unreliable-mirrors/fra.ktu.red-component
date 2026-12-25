@@ -14,6 +14,7 @@ import {
   getAsset,
   getVideoAssetInstanceSrc,
   isVideoAsset,
+  letGo,
   loadIfWanted,
 } from "../../helpers/assets.js";
 
@@ -39,6 +40,8 @@ export class VideoLayer extends DisplayLayer {
   playingBefore: boolean = false;
   /** Changes with each choice of a picture, so that a load can tell whether its picture is still the chosen one. */
   private choice: number = 0;
+  /** The address of the video that is shown. Pictures stay loaded, but a video would play on unseen. */
+  private shownVideo?: string;
   private pendingPausedSeekTime?: number;
   private pausedSeekFlushInFlight: boolean = false;
   private pausedSeekStartTime?: number;
@@ -161,7 +164,8 @@ export class VideoLayer extends DisplayLayer {
       ) {
         resource.pause();
       } else {
-        resource.play();
+        // It is interrupted if the video is paused or replaced before it starts.
+        resource.play().catch(() => undefined);
       }
 
       if (resource.duration < currentTime) {
@@ -313,6 +317,21 @@ export class VideoLayer extends DisplayLayer {
     }
   }
 
+  unbind(): void {
+    super.unbind();
+    this.letGoOfVideo();
+  }
+
+  /** Once its sprite is gone. */
+  private letGoOfVideo(): void {
+    if (this.shownVideo) {
+      letGo(this.shownVideo);
+      this.shownVideo = undefined;
+      // It may never get to where it was sought, and the next video shouldn't wait for that.
+      this.pausedSeekFlushInFlight = false;
+    }
+  }
+
   /** Puts another sprite where the one of this layer was, so that the layers keep their order. */
   private replaceSprite(sprite: Sprite | GifSprite): void {
     const stage = this.mainSprite.parent!;
@@ -320,6 +339,7 @@ export class VideoLayer extends DisplayLayer {
     this.mainSprite.destroy();
     this.mainSprite = sprite;
     stage.addChildAt(sprite, position);
+    this.letGoOfVideo();
   }
 
   /** Loads the picture that was just chosen. Undefined if another was chosen, or the layer removed, in the meantime. */
@@ -377,7 +397,8 @@ export class VideoLayer extends DisplayLayer {
           this.reshader();
         });
       } else {
-        const textureSrc = isVideoAsset(content)
+        const isVideo = isVideoAsset(content);
+        const textureSrc = isVideo
           ? getVideoAssetInstanceSrc(
               content,
               `${this.sceneStateId}:${this._state.id}:${this._state.imageHash}`,
@@ -386,6 +407,7 @@ export class VideoLayer extends DisplayLayer {
         this.loadChosen<Texture>(textureSrc).then((resolvedTexture) => {
           if (!resolvedTexture) return;
           this.replaceSprite(Sprite.from(resolvedTexture));
+          this.shownVideo = isVideo ? textureSrc : undefined;
           this.reposition();
           this.applyPlaybackSpeed();
           this.reshader();

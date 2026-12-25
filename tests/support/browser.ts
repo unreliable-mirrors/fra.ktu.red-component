@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { build } from "esbuild";
 import puppeteer from "puppeteer-core";
@@ -81,6 +81,9 @@ const findBrowser = (): string => {
   return found;
 };
 
+const asAddress = (type: string, file: string) =>
+  `data:${type};base64,${readFileSync(resolve(import.meta.dir, file), "base64")}`;
+
 /** Not with Bun's bundler: in 1.3.10 it puts PixiJS's modules in an order that doesn't run. */
 const bundlePage = async (): Promise<string> => {
   const built = await build({
@@ -99,6 +102,8 @@ export const drawScenes = async <Name extends string>(
   drawings: Record<Name, Drawing>;
   /** The cameras that run after another one was chosen, and after the layer was removed. */
   cameras: { chosen: string[]; removed: string[] };
+  /** How many videos are loaded, play and are shown, after each step. */
+  videos: Awaited<ReturnType<Page["replaceVideos"]>>;
   errors: string[];
 }> => {
   const code = await bundlePage();
@@ -144,11 +149,18 @@ export const drawScenes = async <Name extends string>(
         ...rest,
       };
     }
+    drawing = "videos";
+    const videos = await page.evaluate(
+      (clip, picture) =>
+        ((globalThis as any).tests as Page).replaceVideos(clip, picture),
+      asAddress("video/webm", "clip.webm"),
+      asAddress("image/png", "../pictures/original.png"),
+    );
     drawing = "cameras";
     const cameras = await page.evaluate(() =>
       ((globalThis as any).tests as Page).chooseCameras(),
     );
-    return { drawings, cameras, errors };
+    return { drawings, cameras, videos, errors };
   } finally {
     await browser.close();
   }

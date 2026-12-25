@@ -48,7 +48,7 @@ const KNOWN_BUGS = new Set([
 const check = (name: string, run: () => void) =>
   (KNOWN_BUGS.has(name) ? test.failing : test)(name, run);
 
-const { drawings, cameras, errors } = await drawScenes({
+const { drawings, cameras, videos, errors } = await drawScenes({
   ...REFERENCE_SCENES,
   ...CHECK_SCENES,
 });
@@ -353,6 +353,29 @@ describe("a picture that is there too late", () => {
       "another picture before one is there that the next layer has too";
     expect(differing(draw("two layers"), draw(late), ROUNDING)).toBe(0);
   });
+});
+
+describe("only the videos that are shown are loaded, and play", () => {
+  const SHOWN = {
+    "two layers": 2,
+    "one replaced": 1,
+    "that undone": 2,
+    "replaced and undone at once": 2,
+    "one removed": 1,
+    "that undone too": 2,
+    "removed and undone at once": 2,
+    "the same file opened again": 2,
+    "another file": 0,
+  };
+  for (const [step, count] of Object.entries(SHOWN)) {
+    test(step, () => {
+      expect(videos[step]).toEqual({
+        loaded: count,
+        playing: count,
+        shown: count,
+      });
+    });
+  }
 });
 
 describe("a camera that takes a while to start", () => {

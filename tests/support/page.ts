@@ -313,6 +313,93 @@ const chooseCameras = async () => {
   return { chosen, removed: running() };
 };
 
-const page = { start, draw, chooseCameras };
+/** The videos of the page that are loaded, that play, and that a layer shows, after each of these steps. */
+const replaceVideos = async (clip: string, picture: string) => {
+  const videos: HTMLVideoElement[] = [];
+  const create = document.createElement;
+  document.createElement = function (this: Document, ...args: any[]) {
+    const element = (create as any).apply(this, args);
+    if (args[0] === "video") videos.push(element);
+    return element;
+  } as any;
+  // PixiJS has one of its own, without a source inside, to find out what the browser does with transparency.
+  const isLoaded = (video?: HTMLVideoElement) =>
+    !!video?.querySelector("source") && video.readyState > 0;
+  const isPlaying = (video: HTMLVideoElement) => isLoaded(video) && !video.paused;
+  const shown = () =>
+    layers()
+      .filter((layer) => layer._state.imageHash === clip)
+      .map((layer) => layer.mainSprite?.texture?.source?.resource)
+      .filter(isLoaded);
+
+  const { width, height } = application().canvas;
+  const layer = (imageHash: string) => ({
+    ...defaultsOf("video"),
+    id: nextId++,
+    imageHash,
+  });
+  const [first, second] = [layer(clip), layer(clip)];
+  // A mask reads the video of another layer.
+  const masked = layer(picture);
+  masked.shaders = [
+    { ...defaultsOf("mask_from"), id: nextId++, maskLayerId: second.id },
+  ];
+  const both = [first, second, masked];
+  const sceneOf = (layers: any[]) => ({
+    ...emptyScene(width, height),
+    assets: { [clip]: clip, [picture]: picture },
+    layers,
+  });
+
+  const seen: Record<
+    string,
+    { loaded: number; playing: number; shown: number }
+  > = {};
+  const step = async (name: string, change: () => void) => {
+    change();
+    await until(name, () => {
+      showFrame();
+      return layers().every(
+        (layer) => layer._state.imageHash !== clip || hasPicture(layer),
+      );
+    });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    showFrames();
+    seen[name] = {
+      loaded: videos.filter(isLoaded).length,
+      playing: videos.filter(isPlaying).length,
+      shown: new Set(shown()).size,
+    };
+  };
+  const show = (imageHash: string) => {
+    first.imageHash = imageHash;
+    store.touchIds(`${SCENE}.layers`);
+  };
+  const keep = (layers: any[]) => store.setStore(`${SCENE}.layers`, layers);
+
+  store.setStore(`instances.${SCENE}.playing`, true);
+  await step("two layers", () => store.setStore(SCENE, sceneOf(both)));
+  await step("one replaced", () => show(picture));
+  await step("that undone", () => show(clip));
+  await step("replaced and undone at once", () => {
+    show(picture);
+    show(clip);
+  });
+  await step("one removed", () => keep([first, masked]));
+  await step("that undone too", () => keep(both));
+  await step("removed and undone at once", () => {
+    keep([first, masked]);
+    keep(both);
+  });
+  await step("the same file opened again", () =>
+    store.setStore(SCENE, sceneOf(structuredClone(both))),
+  );
+  await step("another file", () => store.setStore(SCENE, sceneOf([])));
+  store.setStore(`instances.${SCENE}.playing`, false);
+  document.createElement = create;
+  return seen;
+};
+
+const page = { start, draw, chooseCameras, replaceVideos };
 export type Page = typeof page;
 (globalThis as any).tests = page;
