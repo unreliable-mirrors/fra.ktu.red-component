@@ -19,15 +19,22 @@
   "packageManager": "bun@1.3.10",
   "main": "dist/index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "bun run build && tsc -p tests && bun test",
+    "test:fast": "bun run build && bun test data_store signals modulators",
+    "test:pictures": "bun run build && bun tests/support/write_pictures.ts",
     "build": "tsc && node scripts/copy-shaders.mjs",
-    "ci": "bun run build"
+    "ci": "bun run test"
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org"
   },
   "devDependencies": {
+    "@types/bun": "^1.5.0",
     "@types/jszip": "^3.4.0",
+    "@types/pngjs": "^6.0.5",
+    "esbuild": "^0.28.2",
+    "pngjs": "^7.0.0",
+    "puppeteer-core": "^26.3.0",
     "texsaur": "^1.0.7",
     "typescript": "^6.0.2"
   },

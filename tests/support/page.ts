@@ -1,0 +1,155 @@
+// Runs in the browser: one viewer, which is given one scene after the other.
+import { Rectangle, Ticker, type Application } from "pixi.js";
+import * as library from "../../dist/index.js";
+import type { SceneRequest } from "./browser.ts";
+
+const SCENE = "scene";
+const store = library.DataStore.getInstance();
+
+// Whatever the library picks at random is this: the seed of the noise, and any default that a scene doesn't fix.
+Math.random = () => 0.4;
+
+let now = 0;
+let nextId = 1;
+
+const emptyScene = (width: number, height: number) => ({
+  name: SCENE,
+  width,
+  height,
+  duration: 10,
+  layers: [] as any[],
+  shaders: [] as any[],
+  modulators: [],
+  signals: [],
+  assets: {} as Record<string, string>,
+  counter: 0,
+});
+
+const defaultsOf = (type: string) => {
+  for (const exported of Object.values(library) as any[]) {
+    const state = exported?.getDefaultState?.("defaults");
+    if (state?.type === type) {
+      return state;
+    }
+  }
+  throw new Error(`No exported class has the default values of ${type}`);
+};
+
+const base64 = (pixels: ArrayLike<number>): string => {
+  let text = "";
+  for (let i = 0; i < pixels.length; i++) {
+    text += String.fromCharCode(pixels[i]!);
+  }
+  return btoa(text);
+};
+
+const until = async (what: string, done: () => boolean) => {
+  const start = performance.now();
+  while (!done()) {
+    if (performance.now() - start > 10000) {
+      throw new Error(`Waited too long for ${what}`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1));
+  }
+};
+
+const application = (): Application => store.getStore("application");
+
+const showFrame = () => Ticker.shared.update((now += 20));
+const showFrames = () => [1, 2, 3].forEach(showFrame);
+
+const start = async (width: number, height: number) => {
+  store.setStore(SCENE, emptyScene(width, height));
+  document.body.append(library.RedViewerComponent({ sceneState: SCENE }));
+  await until(
+    "the viewer",
+    () => store.getStore(`instances.${SCENE}.playing`) === true,
+  );
+  // Time moves only when a scene is drawn, and it stays at the start of the scene.
+  Ticker.shared.autoStart = false;
+  Ticker.shared.stop();
+  now = Ticker.shared.lastTime;
+  store.setStore(`instances.${SCENE}.playing`, false);
+  store.setStore(`instances.${SCENE}.elapsedTime`, 0);
+};
+
+const draw = async (request: SceneRequest) => {
+  const { width, height } = application().canvas;
+  const scene = emptyScene(width, height);
+  const ids = request.layers.map(() => nextId++);
+  const chooseLayers: (() => void)[] = [];
+  const shaderState = ({ type, layer, ...fields }: any) => {
+    const state = { ...defaultsOf(type), ...fields, id: nextId++ };
+    chooseLayers.push(() => {
+      if (type === "mask_to") state.baseLayerId = ids[layer];
+      if (type === "mask_from") state.maskLayerId = ids[layer];
+    });
+    return state;
+  };
+  scene.layers = request.layers.map(({ picture, shaders, ...fields }, i) => {
+    scene.assets[picture] = picture;
+    return {
+      ...defaultsOf("video"),
+      ...fields,
+      id: ids[i],
+      imageHash: picture,
+      shaders: [],
+    };
+  });
+  const addShaders = () => {
+    scene.layers.forEach((layer, i) => {
+      layer.shaders = (request.layers[i]!.shaders ?? []).map(shaderState);
+    });
+    scene.shaders = (request.shaders ?? []).map(shaderState);
+  };
+  if (request.opened) {
+    addShaders();
+    chooseLayers.forEach((choose) => choose());
+  }
+  store.setStore(SCENE, scene);
+
+  const layers = () => store.getStore(`instances.${SCENE}.layers`) as any[];
+  await until("the pictures", () => {
+    showFrame();
+    return layers().every((layer) => layer.mainSprite?.texture?.width > 1);
+  });
+  showFrames();
+  if (!request.opened) {
+    const update = () => {
+      store.touch(`${SCENE}.shaders`);
+      store.touchIds(`${SCENE}.shaders`);
+      store.touchIds(`${SCENE}.layers`);
+      showFrames();
+    };
+    addShaders();
+    update();
+    chooseLayers.forEach((choose) => choose());
+    update();
+  }
+
+  // The viewer draws each frame over the last one, so this one starts from nothing.
+  application().renderer.clear({ clear: true });
+  showFrame();
+  const screen = document.createElement("canvas");
+  screen.width = width;
+  screen.height = height;
+  const context = screen.getContext("2d", { willReadFrequently: true })!;
+  context.drawImage(application().canvas, 0, 0);
+
+  const { pixels } = application().renderer.extract.pixels({
+    target: application().stage,
+    frame: new Rectangle(0, 0, width, height),
+    resolution: 1,
+    clearColor: [0, 0, 0, 0],
+  });
+  return {
+    width,
+    height,
+    pixels: base64(pixels),
+    screen: base64(context.getImageData(0, 0, width, height).data),
+  };
+};
+
+const page = { start, draw };
+export type Page = typeof page;
+(globalThis as any).tests = page;

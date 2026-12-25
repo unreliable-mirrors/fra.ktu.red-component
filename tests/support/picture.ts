@@ -1,0 +1,151 @@
+import { PNG } from "pngjs";
+
+/** Pixels as rows of red, green, blue and alpha. Colours are multiplied by alpha, as the shaders get and give them. */
+export type Picture = {
+  width: number;
+  height: number;
+  pixels: Uint8Array;
+};
+
+export const WIDTH = 300;
+export const HEIGHT = 200;
+
+type Colour = [red: number, green: number, blue: number, alpha: number];
+
+const hue = (h: number): [number, number, number] =>
+  [5, 3, 1].map((n) => {
+    const k = (n + h * 6) % 6;
+    return 255 * (1 - Math.max(0, Math.min(k, 4 - k, 1)));
+  }) as [number, number, number];
+
+const paint = (colourAt: (x: number, y: number) => Colour): Buffer => {
+  const png = new PNG({ width: WIDTH, height: HEIGHT });
+  for (let y = 0; y < HEIGHT; y++) {
+    for (let x = 0; x < WIDTH; x++) {
+      png.data.set(colourAt(x, y).map(Math.round), (y * WIDTH + x) * 4);
+    }
+  }
+  return PNG.sync.write(png);
+};
+
+const TRANSPARENT: Colour = [0, 0, 0, 0];
+const SQUARES: Colour[] = [
+  [255, 0, 0, 255],
+  [0, 255, 0, 255],
+  [0, 0, 255, 255],
+  [255, 255, 0, 255],
+];
+
+/**
+ * What every shader is drawn over: greys from black to white, every hue, squares in strong colours, an orange strip
+ * from transparent to opaque, a shaded ball, and nothing between them. Its sides differ, and aren't powers of two, as
+ * graphics cards round the size of a picture up to one.
+ */
+export const paintTestPicture = (): Buffer =>
+  paint((x, y) => {
+    if (y < 40) {
+      const grey = (255 * x) / (WIDTH - 1);
+      return [grey, grey, grey, 255];
+    }
+    if (y < 80) {
+      return [...hue(x / WIDTH), 255];
+    }
+    if (y >= 90 && y < 130 && x >= 10 && x < 190 && (x - 10) % 45 < 40) {
+      return SQUARES[Math.floor((x - 10) / 45)]!;
+    }
+    if (y >= 150 && x < 180) {
+      return [255, 140, 0, (255 * x) / 179];
+    }
+    if (Math.hypot(x - 260, y - 140) < 30) {
+      const light = Math.max(0, 1 - Math.hypot(x - 250, y - 130) / 50);
+      return [230 * light, 60 + 180 * light, 90 + 160 * light, 255];
+    }
+    return TRANSPARENT;
+  });
+
+/** For the masks, which look at how light another layer is: black to white, with a white and a black disc. */
+export const paintMaskPicture = (): Buffer =>
+  paint((x, y) => {
+    const grey =
+      Math.hypot(x - 80, y - 100) < 40
+        ? 255
+        : Math.hypot(x - 220, y - 100) < 40
+          ? 0
+          : (255 * x) / (WIDTH - 1);
+    return [grey, grey, grey, 255];
+  });
+
+/** One colour everywhere. */
+export const paintFlatPicture = (): Buffer => paint(() => [200, 60, 120, 255]);
+
+/** An opaque rectangle with nothing around it. */
+export const paintRectangle = (): Buffer =>
+  paint((x, y) =>
+    x >= 100 && x < 200 && y >= 60 && y < 140
+      ? [255, 255, 255, 255]
+      : TRANSPARENT,
+  );
+
+/** As it is seen over the grey squares that stand for transparent. */
+export const overSquares = (picture: Picture): Picture => {
+  const pixels = new Uint8Array(picture.pixels.length);
+  for (let i = 0; i < pixels.length; i += 4) {
+    const x = (i / 4) % picture.width;
+    const y = Math.floor(i / 4 / picture.width);
+    const square = (Math.floor(x / 8) + Math.floor(y / 8)) % 2 ? 150 : 100;
+    const through = 1 - picture.pixels[i + 3]! / 255;
+    for (let c = 0; c < 3; c++) {
+      pixels[i + c] = Math.min(
+        255,
+        Math.round(picture.pixels[i + c]! + square * through),
+      );
+    }
+    pixels[i + 3] = 255;
+  }
+  return { ...picture, pixels };
+};
+
+export const toPng = (picture: Picture): Buffer => {
+  const png = new PNG({ width: picture.width, height: picture.height });
+  png.data.set(picture.pixels);
+  return PNG.sync.write(png);
+};
+
+export const fromPng = (file: Uint8Array): Picture => {
+  const png = PNG.sync.read(Buffer.from(file));
+  return { width: png.width, height: png.height, pixels: png.data };
+};
+
+/** How far apart two pictures are at each pixel: the largest difference of its red, green, blue and alpha. */
+export const differences = (a: Picture, b: Picture): Uint8Array => {
+  if (a.width !== b.width || a.height !== b.height) {
+    throw new Error(
+      `The sizes differ: ${a.width}x${a.height} and ${b.width}x${b.height}`,
+    );
+  }
+  const result = new Uint8Array(a.width * a.height);
+  for (let i = 0; i < a.pixels.length; i++) {
+    const difference = Math.abs(a.pixels[i]! - b.pixels[i]!);
+    if (difference > result[i >> 2]!) {
+      result[i >> 2] = difference;
+    }
+  }
+  return result;
+};
+
+/** The first picture darkened, with red where the second differs by more than `threshold`. */
+export const paintDifference = (
+  a: Picture,
+  b: Picture,
+  threshold: number,
+): Picture => {
+  const pixels = Uint8Array.from(a.pixels, (value, i) =>
+    i % 4 === 3 ? 255 : value / 4,
+  );
+  differences(a, b).forEach((difference, i) => {
+    if (difference > threshold) {
+      pixels.set([255, 0, 0, 255], i * 4);
+    }
+  });
+  return { ...a, pixels };
+};

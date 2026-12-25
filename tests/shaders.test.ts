@@ -1,0 +1,283 @@
+import { describe, expect, test } from "bun:test";
+import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { resolve } from "node:path";
+import { AVAILABLE_SHADERS, CATEGORIZED_SHADERS } from "../dist/index.js";
+import { drawScenes } from "./support/browser.ts";
+import {
+  differences,
+  fromPng,
+  overSquares,
+  paintDifference,
+  toPng,
+  type Picture,
+} from "./support/picture.ts";
+import { CHECK_SCENES, REFERENCE_SCENES } from "./support/scenes.ts";
+
+const PICTURES = resolve(import.meta.dir, "pictures");
+const FAILURES = resolve(import.meta.dir, "failures");
+
+// Windows and Linux draw exactly the same without a graphics card, so this is only for another version of the browser
+// rounding differently: a shade more or less, and a few pixels that land on the other side of a threshold.
+/** A pixel differs when its red, green or blue is further off than this, of 255. */
+const COLOUR_TOLERANCE = 2;
+/** A picture differs when more of its pixels do than this, of 60,000. */
+const PIXEL_TOLERANCE = 30;
+/** Rounding, for what is compared with something drawn by the same browser. */
+const ROUNDING = 2;
+/** The screen is drawn upside down compared to an export, so the noise of some shaders falls a little differently. */
+const SCREEN_TOLERANCE = 3000;
+
+/** Bugs, each with a test that fails until it is fixed. Then the test says so, and its line here has to go. */
+const KNOWN_BUGS = new Set([
+  // `DisplayLayer.reshader` doesn't know this one, and draws Pixelate.
+  "bichromatic_split does the same on a layer as on the scene",
+  // It gives back the layer that shows through instead of its own.
+  "mask_to at dry/wet 0 gives the original back",
+  // These take colours as they are, while they come multiplied by alpha. So where a picture is transparent, light is
+  // added to what lies under it. Luma Key's own transparency does the same.
+  "negative keeps transparent transparent",
+  "anaglyph adds no light",
+  "bayer_dithering adds no light",
+  "brightness_posterize adds no light",
+  "luma_key adds no light",
+  "negative adds no light",
+  "posterize adds no light",
+  "primary_dithering adds no light",
+  "recolour adds no light",
+  // Next to the right and bottom edge they take the colours around a pixel, but only its own alpha.
+  "blur adds no light",
+  "hsb_blur adds no light",
+]);
+
+const check = (name: string, run: () => void) =>
+  (KNOWN_BUGS.has(name) ? test.failing : test)(name, run);
+
+const { drawings, errors } = await drawScenes({
+  ...REFERENCE_SCENES,
+  ...CHECK_SCENES,
+});
+const draw = (name: string): Picture => drawings[name]!.picture;
+const original = draw("original");
+
+const differing = (a: Picture, b: Picture, tolerance: number): number =>
+  differences(a, b).filter((difference) => difference > tolerance).length;
+
+const alphaAt = (picture: Picture, x: number, y: number): number =>
+  picture.pixels[(y * picture.width + x) * 4 + 3]!;
+
+rmSync(FAILURES, { recursive: true, force: true });
+
+test("the browser wrote no errors", () => {
+  expect(errors).toEqual([]);
+});
+
+test("every shader is in one category", () => {
+  expect(Object.values(CATEGORIZED_SHADERS).flat().sort()).toEqual(
+    [...AVAILABLE_SHADERS].sort(),
+  );
+});
+
+describe("reference pictures", () => {
+  test("none is left over", () => {
+    expect(readdirSync(PICTURES).sort()).toEqual(
+      Object.keys(REFERENCE_SCENES)
+        .map((name) => `${name}.png`)
+        .sort(),
+    );
+  });
+
+  for (const name in REFERENCE_SCENES) {
+    test(name, async () => {
+      const file = resolve(PICTURES, `${name}.png`);
+      if (!existsSync(file)) {
+        throw new Error(
+          `${name} has no reference picture. Write it with \`bun run test:pictures\`, and look at it.`,
+        );
+      }
+      const expected = fromPng(readFileSync(file));
+      const actual = overSquares(draw(name));
+      const count = differing(expected, actual, COLOUR_TOLERANCE);
+      if (count > PIXEL_TOLERANCE) {
+        await Bun.write(resolve(FAILURES, `${name}.png`), toPng(actual));
+        await Bun.write(
+          resolve(FAILURES, `${name}.difference.png`),
+          toPng(paintDifference(expected, actual, COLOUR_TOLERANCE)),
+        );
+        throw new Error(
+          `${name} differs from its reference picture in ${count} pixels. See tests/failures/${name}.png and ${name}.difference.png.`,
+        );
+      }
+    });
+  }
+});
+
+/** What these do with their default values is nothing. */
+const CHANGES_NOTHING = ["adjustment", "light_split"];
+
+/** How far these move or spread colours, in pixels, so what is transparent can get some of them. */
+const REACH: Record<string, number> = {
+  anaglyph: 10,
+  blur: 5,
+  crosses: 10,
+  hnoise: 1,
+  hsb_blur: 5,
+  outer_stroke: 3,
+  pixelate: 10,
+  // It moves nothing, but colours some pixels right beside an edge, whose alpha is not quite 0. That is for the bug
+  // of "adds no light".
+  recolour: 1,
+  scramble: 5,
+};
+
+/** The pixels that are transparent, and so is everything around them as far as `reach`. */
+const transparentPixels = (picture: Picture, reach: number): number[] => {
+  const found: number[] = [];
+  for (let y = 0; y < picture.height; y++) {
+    for (let x = 0; x < picture.width; x++) {
+      let transparent = true;
+      for (let dy = -reach; dy <= reach && transparent; dy++) {
+        for (let dx = -reach; dx <= reach && transparent; dx++) {
+          const nearX = Math.max(0, Math.min(picture.width - 1, x + dx));
+          const nearY = Math.max(0, Math.min(picture.height - 1, y + dy));
+          transparent = alphaAt(picture, nearX, nearY) === 0;
+        }
+      }
+      if (transparent) {
+        found.push(y * picture.width + x);
+      }
+    }
+  }
+  return found;
+};
+
+describe("every shader", () => {
+  for (const type of AVAILABLE_SHADERS) {
+    // What Mask To is on is only a mask: its colours don't show.
+    const own = type === "mask_to" ? draw("mask picture") : original;
+
+    check(
+      `${type} changes ${CHANGES_NOTHING.includes(type) ? "nothing by default" : "the picture"}`,
+      () => {
+        const count = differing(own, draw(type), COLOUR_TOLERANCE);
+        if (CHANGES_NOTHING.includes(type)) {
+          expect(count).toBe(0);
+        } else {
+          expect(count).toBeGreaterThan(PIXEL_TOLERANCE);
+        }
+      },
+    );
+
+    check(`${type} at dry/wet 0 gives the original back`, () => {
+      expect(differing(own, draw(`${type} off`), ROUNDING)).toBe(0);
+    });
+
+    check(`${type} keeps transparent transparent`, () => {
+      const places = transparentPixels(original, REACH[type] ?? 0);
+      expect(places.length).toBeGreaterThan(1000);
+      const { pixels } = draw(type);
+      const coloured = places.filter((i) =>
+        [0, 1, 2, 3].some((channel) => pixels[i * 4 + channel]! > ROUNDING),
+      );
+      expect(coloured.length).toBe(0);
+    });
+
+    // Colours are multiplied by alpha, so none can be more than it.
+    check(`${type} adds no light`, () => {
+      const { pixels } = draw(type);
+      const tooLight = pixels.filter(
+        (value, i) => i % 4 !== 3 && value > pixels[i | 3]! + ROUNDING,
+      );
+      expect(tooLight.length).toBe(0);
+    });
+
+    check(`${type} does the same on a layer as on the scene`, () => {
+      expect(
+        differing(draw(type), draw(`${type} on a layer`), ROUNDING),
+      ).toBeLessThanOrEqual(PIXEL_TOLERANCE);
+    });
+
+    check(`${type} shows on the screen as it is exported`, () => {
+      const exported = draw(type);
+      const onBlack = Uint8Array.from(exported.pixels, (value, i) =>
+        i % 4 === 3 ? 255 : value,
+      );
+      expect(
+        differing(
+          { ...exported, pixels: onBlack },
+          drawings[type]!.screen,
+          COLOUR_TOLERANCE,
+        ),
+      ).toBeLessThanOrEqual(SCREEN_TOLERANCE);
+    });
+  }
+});
+
+describe("masks", () => {
+  // Known bug: the place of the mask is computed before the layers have theirs.
+  for (const type of ["mask_from", "mask_to"]) {
+    test.failing(`${type} is in place when its file is opened`, () => {
+      expect(
+        differing(draw(type), draw(`${type}, opened`), ROUNDING),
+      ).toBeLessThanOrEqual(PIXEL_TOLERANCE);
+    });
+  }
+
+  // Known bug: its place is computed from the size of whichever shader was drawn last.
+  test.failing("a mask stays in place under a layer with a shader", () => {
+    const alone = draw("mask_from");
+    const under = draw("mask_from under a layer with a shader");
+    let moved = 0;
+    // The other layer covers only the lower right corner.
+    for (let y = 0; y < 120; y++) {
+      for (let x = 0; x < alone.width; x++) {
+        moved += Number(
+          Math.abs(alphaAt(alone, x, y) - alphaAt(under, x, y)) > ROUNDING,
+        );
+      }
+    }
+    expect(moved).toBeLessThanOrEqual(PIXEL_TOLERANCE);
+  });
+
+  // Known bug: at dry/wet 0, or hidden, it still cuts off what is outside of the mask's layer.
+  test.failing("Mask From a smaller layer gives the original back", () => {
+    expect(
+      differing(original, draw("mask_from a smaller layer, off"), ROUNDING),
+    ).toBe(0);
+  });
+
+  // Known bug: it multiplies by alpha a second time.
+  test.failing("a mask keeps what is half transparent", () => {
+    expect(
+      differing(original, draw("mask_from that hides nothing"), ROUNDING),
+    ).toBe(0);
+  });
+});
+
+describe("layers smaller than the scene", () => {
+  // Known bugs: the shaders take the picture for as large as the texture it is drawn in, whose sides are powers of two.
+  for (const type of ["blur", "hsb_blur"]) {
+    test.failing(`${type} treats all edges the same`, () => {
+      const drawn = draw(`${type}, small`);
+      // The layer is from 75 to 225, and from 50 to 150.
+      const [left, right] = [alphaAt(drawn, 76, 100), alphaAt(drawn, 223, 100)];
+      const [top, bottom] = [alphaAt(drawn, 150, 51), alphaAt(drawn, 150, 148)];
+      expect(Math.abs(left - right)).toBeLessThanOrEqual(ROUNDING);
+      expect(Math.abs(top - bottom)).toBeLessThanOrEqual(ROUNDING);
+    });
+  }
+
+  test.failing("Outer Stroke is as thick as it says", () => {
+    const drawn = draw("stroke, small");
+    // The rectangle is from 120 to 180, and from 76 to 124; what is opaque on its middle lines is it and two strokes.
+    let across = 0;
+    let down = 0;
+    for (let x = 0; x < drawn.width; x++) {
+      across += Number(alphaAt(drawn, x, 100) > 127);
+    }
+    for (let y = 0; y < drawn.height; y++) {
+      down += Number(alphaAt(drawn, 150, y) > 127);
+    }
+    expect(Math.abs((across - 60) / 2 - 12)).toBeLessThanOrEqual(1);
+    expect(Math.abs((down - 48) / 2 - 12)).toBeLessThanOrEqual(1);
+  });
+});

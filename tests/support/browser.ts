@@ -1,0 +1,112 @@
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
+import { build } from "esbuild";
+import puppeteer from "puppeteer-core";
+import type { Page } from "./page.ts";
+import { HEIGHT, WIDTH, type Picture } from "./picture.ts";
+
+export type ShaderRequest = {
+  type: string;
+  /** For the masks: which layer of the scene they use, counted from 0. */
+  layer?: number;
+  /** Any other field gets its default value. */
+  [field: string]: unknown;
+};
+
+export type LayerRequest = {
+  /** As a `data:` address. */
+  picture: string;
+  shaders?: ShaderRequest[];
+  [field: string]: unknown;
+};
+
+export type SceneRequest = {
+  layers: LayerRequest[];
+  /** Over the whole scene. */
+  shaders?: ShaderRequest[];
+  /** With its shaders from the start, as a file is opened. Otherwise they are added to what is already drawn. */
+  opened?: boolean;
+};
+
+/** `picture` is the scene with its transparency, and `screen` what the viewer shows. */
+export type Drawing = { picture: Picture; screen: Picture };
+
+const BROWSERS = [
+  process.env.TEST_BROWSER,
+  "/usr/bin/google-chrome",
+  "/usr/bin/chromium",
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  "C:/Program Files/Google/Chrome/Application/chrome.exe",
+  "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
+  "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
+];
+
+const findBrowser = (): string => {
+  const found = BROWSERS.find((path) => path && existsSync(path));
+  if (!found) {
+    throw new Error(
+      "No Chrome or Edge found. Name one in the environment variable TEST_BROWSER.",
+    );
+  }
+  return found;
+};
+
+/** Not with Bun's bundler: in 1.3.10 it puts PixiJS's modules in an order that doesn't run. */
+const bundlePage = async (): Promise<string> => {
+  const built = await build({
+    entryPoints: [resolve(import.meta.dir, "page.ts")],
+    bundle: true,
+    format: "iife",
+    write: false,
+  });
+  return built.outputFiles[0]!.text;
+};
+
+/** Draws each scene in a real browser, all in the same page, and gives the errors that the browser wrote. */
+export const drawScenes = async <Name extends string>(
+  scenes: Record<Name, SceneRequest>,
+): Promise<{ drawings: Record<Name, Drawing>; errors: string[] }> => {
+  const code = await bundlePage();
+  const browser = await puppeteer.launch({
+    executablePath: findBrowser(),
+    headless: true,
+    // Drawn without the graphics card, so that every machine draws nearly the same.
+    args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+    defaultViewport: { width: 800, height: 600, deviceScaleFactor: 1 },
+  });
+  try {
+    const page = await browser.newPage();
+    const errors: string[] = [];
+    let drawing = "the start";
+    const failed = (text: string) => errors.push(`${drawing}: ${text}`);
+    page.on("pageerror", (error) => failed(String(error)));
+    page.on("console", (message) => {
+      if (message.type() === "error") failed(message.text());
+    });
+    await page.addScriptTag({ content: code });
+    await page.evaluate(
+      (width, height) =>
+        ((globalThis as any).tests as Page).start(width, height),
+      WIDTH,
+      HEIGHT,
+    );
+
+    const drawings = {} as Record<Name, Drawing>;
+    for (const name in scenes) {
+      drawing = name;
+      const { width, height, pixels, screen } = await page.evaluate(
+        (scene) => ((globalThis as any).tests as Page).draw(scene),
+        scenes[name] as any,
+      );
+      const read = (text: string): Picture => ({
+        width,
+        height,
+        pixels: Buffer.from(text, "base64"),
+      });
+      drawings[name] = { picture: read(pixels), screen: read(screen) };
+    }
+    return { drawings, errors };
+  } finally {
+    await browser.close();
+  }
+};

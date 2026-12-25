@@ -43,6 +43,9 @@ jobs:
       - name: Build package
         run: bun run build
 
+      - name: Test
+        run: bun run test
+
       - name: Set alpha prerelease version
         shell: bash
         run: |
