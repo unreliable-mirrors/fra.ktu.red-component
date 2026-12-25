@@ -98,6 +98,11 @@ const masked = (
   })),
 });
 
+const maskedBySmaller = (type: string, fields: object): SceneRequest => {
+  const [own, other] = onLayer(sceneOf(type, fields)).layers;
+  return { layers: [own!, { ...other!, scale: 0.5 }] };
+};
+
 const small = (type: string, fields: object): SceneRequest => ({
   layers: [
     { picture: FLAT_PICTURE, scale: 0.5, shaders: [{ type, ...fields }] },
@@ -170,15 +175,14 @@ export const CHECK_SCENES: Record<string, SceneRequest> = {
     const shaders = own.shaders!.map((shader) => ({ ...shader, layer: -1 }));
     return { layers: [{ ...own, shaders }] };
   }, "without another layer"),
-  "mask_from a smaller layer, off": {
-    layers: [
-      {
-        picture: TEST_PICTURE,
-        shaders: [{ type: "mask_from", layer: 1, ...OFF }],
-      },
-      { picture: MASK_PICTURE, scale: 0.5, visible: false },
-    ],
-  },
+  ...perMask(
+    (type) => maskedBySmaller(type, OFF),
+    "a smaller layer, at dry/wet 0",
+  ),
+  ...perMask(
+    (type) => maskedBySmaller(type, { visible: false }),
+    "a smaller layer, switched off",
+  ),
   "mask_from that hides nothing": {
     layers: [
       {

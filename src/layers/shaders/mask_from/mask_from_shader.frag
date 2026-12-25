@@ -55,8 +55,6 @@ void main(){
             gl_FragColor = tex;
             gl_FragColor *= min(alphaFactor, tex.a);
         }
-    }else{
-        tex = gl_FragColor;
     }
 
     gl_FragColor = ((1.0-uDryWet)*tex) + (uDryWet * gl_FragColor);

@@ -29,8 +29,6 @@ const SCREEN_TOLERANCE = 3000;
 
 /** Bugs, each with a test that fails until it is fixed. Then the test says so, and its line here has to go. */
 const KNOWN_BUGS = new Set([
-  // It gives back the layer that shows through instead of its own.
-  "mask_to at dry/wet 0 gives the original back",
   // These take colours as they are, while they come multiplied by alpha. So where a picture is transparent, light is
   // added to what lies under it. Luma Key's own transparency does the same.
   "negative keeps transparent transparent",
@@ -262,12 +260,16 @@ describe("masks", () => {
     expect(moved).toBeLessThanOrEqual(PIXEL_TOLERANCE);
   });
 
-  // Known bug: at dry/wet 0, or hidden, it still cuts off what is outside of the mask's layer.
-  test.failing("Mask From a smaller layer gives the original back", () => {
-    expect(
-      differing(original, draw("mask_from a smaller layer, off"), ROUNDING),
-    ).toBe(0);
-  });
+  for (const type of ["mask_from", "mask_to"]) {
+    for (const off of ["at dry/wet 0", "switched off"]) {
+      test(`${type} a smaller layer gives the original back ${off}`, () => {
+        const own = type === "mask_to" ? draw("mask picture") : original;
+        expect(
+          differing(own, draw(`${type} a smaller layer, ${off}`), ROUNDING),
+        ).toBe(0);
+      });
+    }
+  }
 
   // Known bug: it multiplies by alpha a second time.
   test.failing("a mask keeps what is half transparent", () => {
