@@ -121,7 +121,84 @@ const twoLayers = (
   ...scene,
 });
 
+/** A file whose modulator moves a layer, and changes a shader on it and one on the scene. */
+const FILE: SceneRequest = {
+  opened: true,
+  layers: [
+    {
+      picture: TEST_PICTURE,
+      scale: 0.8,
+      signaledFields: { panX: "modulator.ring_1" },
+      shaders: [
+        {
+          type: "pixelate",
+          signaledFields: { redDryWet: "modulator.ring_1" },
+        },
+      ],
+    },
+    { picture: FLAT_PICTURE, scale: 0.3 },
+  ],
+  shaders: [
+    { type: "negative", signaledFields: { greenDryWet: "modulator.ring_1" } },
+  ],
+  modulators: [{ type: "ring", name: "ring_1", valueA: 0.3 }],
+};
+
+/** The same file before it was changed: everything has another value. */
+const FILE_BEFORE: SceneRequest = {
+  opened: true,
+  layers: [
+    {
+      picture: MASK_PICTURE,
+      shaders: [{ type: "pixelate", redDryWet: 0 }],
+    },
+    { picture: TEST_PICTURE, scale: 0.5, panX: 0.2 },
+  ],
+  shaders: [{ type: "negative", redDryWet: 0, blueDryWet: 0 }],
+  modulators: [{ type: "ring", name: "ring_1", valueA: 0.7 }],
+};
+
+/** Another file, which has a modulator of the same name. */
+const OTHER_FILE: SceneRequest = {
+  opened: true,
+  layers: [
+    {
+      picture: RECTANGLE,
+      signaledFields: { scale: "modulator.ring_1" },
+      shaders: [{ type: "bnw" }],
+    },
+  ],
+  shaders: [{ type: "posterize" }, { type: "pixelate" }],
+  modulators: [
+    { type: "lfo", name: "lfo_1" },
+    { type: "ring", name: "ring_1", valueA: 0.9 },
+  ],
+};
+
+const MOVED: Partial<LayerRequest>[] = [{ panY: 0.3 }, { panX: 0.8 }];
+
 export const CHECK_SCENES: Record<string, SceneRequest> = {
+  file: FILE,
+  "file over another": { ...FILE, over: OTHER_FILE },
+  "file over another with the same ids": {
+    ...FILE,
+    over: OTHER_FILE,
+    sameIds: true,
+  },
+  "file over itself before it was changed": {
+    ...FILE,
+    over: FILE_BEFORE,
+    sameIds: true,
+  },
+  "file over itself": { ...FILE, over: FILE, sameIds: true },
+  "file, then changed": { ...FILE, then: MOVED },
+  "file over itself before it was changed, then changed": {
+    ...FILE,
+    over: FILE_BEFORE,
+    sameIds: true,
+    then: MOVED,
+  },
+
   ...perShader((type) => sceneOf(type, OFF), "off"),
   ...perShader((type) => onLayer(sceneOf(type)), "on a layer"),
   "mask picture": { layers: [{ picture: MASK_PICTURE }] },

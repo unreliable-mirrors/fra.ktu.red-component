@@ -1,4 +1,5 @@
 import { Application, Graphics, Sprite } from "pixi.js";
+import { isInstanceOf } from "../../helpers/instances.js";
 import { BaseLayer } from "../base_layer.js";
 import type { LayerState } from "../ilayer.js";
 import {
@@ -152,7 +153,7 @@ export abstract class DisplayLayer extends BaseLayer {
 
   reshader(): void {
     for (const shader of this._state.shaders) {
-      let layer = this.shaders.find((l) => l.id === shader.id);
+      let layer = this.shaders.find((l) => isInstanceOf(l, shader));
       if (!layer) {
         switch (shader.type) {
           case "pixelate":
@@ -366,7 +367,7 @@ export abstract class DisplayLayer extends BaseLayer {
     for (let i = this.shaders.length - 1; i >= 0; i--) {
       const shader = this.shaders[i]!;
       const existsInSceneState = this._state.shaders.some(
-        (ls: LayerState) => ls.id === shader.id,
+        (ls: LayerState) => isInstanceOf(shader, ls),
       );
       if (!existsInSceneState) {
         shader.unbind();
@@ -375,7 +376,7 @@ export abstract class DisplayLayer extends BaseLayer {
     }
 
     this.shaders = this._state.shaders.map((shaderState) => {
-      return this.shaders.find((l) => l.id === shaderState.id);
+      return this.shaders.find((l) => isInstanceOf(l, shaderState));
     }) as ShaderLayer[];
 
     if (!this.mainSprite || this.mainSprite.destroyed) {

@@ -1,4 +1,5 @@
 import type { Application } from "pixi.js";
+import { isInstanceOf } from "../helpers/instances.js";
 import { DataStore } from "../ktu/ui/core/data_store.js";
 import { EventDispatcher } from "../ktu/ui/core/event_dispatcher.js";
 import type { SceneState } from "../types/red_scene_state.js";
@@ -45,7 +46,9 @@ export const subscribeToModulatorUpdates = (sceneStateId: string) => {
         "instances." + sceneStateId + ".modulators",
       ) as IModulator[];
       for (const modulator of sceneState.modulators) {
-        let modulatorInstance = modulators.find((l) => l.id === modulator.id);
+        let modulatorInstance = modulators.find((l) =>
+          isInstanceOf(l, modulator),
+        );
         if (!modulatorInstance) {
           switch (modulator.type) {
             case "lfo":
@@ -88,7 +91,7 @@ export const subscribeToModulatorUpdates = (sceneStateId: string) => {
       for (let i = modulators.length - 1; i >= 0; i--) {
         const modulatorInstance = modulators[i]!;
         const existsInSceneState = sceneState.modulators.some(
-          (ls: ModulatorState) => ls.id === modulatorInstance.id,
+          (ls: ModulatorState) => isInstanceOf(modulatorInstance, ls),
         );
         if (!existsInSceneState) {
           modulatorInstance.unbind();

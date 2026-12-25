@@ -6,6 +6,7 @@ import {
   RandomModulator,
   RingModulator,
 } from "../dist/index.js";
+import { subscribeToModulatorUpdates } from "../dist/managers/modulator_manager.js";
 import { newScene } from "./support/scene.ts";
 
 let scene: ReturnType<typeof newScene>;
@@ -127,6 +128,77 @@ describe("every modulator", () => {
     for (const thing of [layer, layer.shaders[0], shader, ring._state]) {
       expect(thing.signaledFields).toEqual({ y: "scene.mouseY" });
     }
+  });
+});
+
+describe("when another scene takes the place of the one that is open", () => {
+  const sceneWith = (modulator: object, layerFields: object = {}) => ({
+    ...scene.store.getStore(scene.id),
+    layers: [
+      {
+        id: 10,
+        signaledFields: { panX: "modulator.lfo_1" },
+        shaders: [{ id: 11, signaledFields: { radius: "modulator.lfo_1" } }],
+        ...layerFields,
+      },
+    ],
+    shaders: [{ id: 12, signaledFields: { radius: "modulator.lfo_1" } }],
+    modulators: [
+      { ...LfoModulator.getDefaultState("other"), name: "lfo_1", ...modulator },
+      {
+        ...RingModulator.getDefaultState("other"),
+        id: 21,
+        name: "ring_2",
+        signaledFields: { valueA: "modulator.lfo_1" },
+      },
+    ],
+  });
+  const instances = (): any[] =>
+    scene.store.getStore("instances.scene.modulators");
+
+  beforeEach(() => {
+    scene.store.setStore("application", { ticker: { add() {} } });
+    subscribeToModulatorUpdates(scene.id);
+  });
+
+  for (const [ids, id] of Object.entries({ "other ids": 20, "the same ids": 1 })) {
+    test(`its fields still follow a modulator with a name of before, with ${ids}`, () => {
+      scene.store.setStore(scene.id, sceneWith({ id: 1 }));
+      const opened = sceneWith({ id });
+      const asOpened = structuredClone(opened);
+      scene.store.setStore(scene.id, opened);
+      expect(opened).toEqual(asOpened);
+    });
+
+    test(`its modulators have their own values, with ${ids}`, () => {
+      scene.store.setStore(scene.id, sceneWith({ id: 1, offset: 1 }));
+      const opened = sceneWith({ id, offset: 5, hz: 3 });
+      scene.store.setStore(scene.id, opened);
+      expect(instances().map((modulator) => modulator._state)).toEqual(
+        opened.modulators,
+      );
+      // Not only alike: what is changed from now on has to count.
+      opened.modulators[0]!.offset = 7;
+      expect(instances()[0].getFieldValue("offset")).toBe(7);
+    });
+  }
+
+  test("nothing changes for a modulator that stays", () => {
+    const opened = sceneWith({ id: 1 });
+    scene.store.setStore(scene.id, opened);
+    const [lfo] = instances();
+    scene.store.touch("scene.modulators");
+    expect(instances()[0]).toBe(lfo);
+  });
+
+  test("one that is removed lets go of its fields", () => {
+    const opened = sceneWith({ id: 1 });
+    scene.store.setStore(scene.id, opened);
+    opened.modulators.shift();
+    scene.store.touch("scene.modulators");
+    expect(instances()).toHaveLength(1);
+    expect(opened.layers[0]!.signaledFields).toEqual({} as any);
+    expect(opened.shaders[0]!.signaledFields).toEqual({} as any);
   });
 });
 

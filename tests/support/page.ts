@@ -19,7 +19,7 @@ const emptyScene = (width: number, height: number) => ({
   duration: 10,
   layers: [] as any[],
   shaders: [] as any[],
-  modulators: [],
+  modulators: [] as any[],
   signals: [],
   assets: {} as Record<string, string>,
   counter: 0,
@@ -78,6 +78,12 @@ const load = Assets.load.bind(Assets) as (address: string) => Promise<any>;
 };
 
 const start = async (width: number, height: number) => {
+  // An app has panels that follow the size too, and they are there before the viewer.
+  library.EventDispatcher.getInstance().addEventListener(
+    `${SCENE}.width`,
+    "update",
+    () => {},
+  );
   store.setStore(SCENE, emptyScene(width, height));
   document.body.append(library.RedViewerComponent({ sceneState: SCENE }));
   await until(
@@ -93,6 +99,11 @@ const start = async (width: number, height: number) => {
 };
 
 const draw = async (request: SceneRequest) => {
+  if (request.over) {
+    const firstId = nextId;
+    await draw(request.over);
+    if (request.sameIds) nextId = firstId;
+  }
   const { width, height } = application().canvas;
   const scene = emptyScene(width, height);
   const ids = request.layers.map(() => nextId++);
@@ -133,6 +144,12 @@ const draw = async (request: SceneRequest) => {
     addShaders();
     chooseLayers.forEach((choose) => choose());
   }
+  scene.modulators = (request.modulators ?? []).map((modulator) => ({
+    ...defaultsOf(modulator.type),
+    ...modulator,
+    id: nextId++,
+  }));
+  const asGiven = JSON.stringify(scene);
   store.setStore(SCENE, scene);
 
   const pictures = () =>
@@ -207,6 +224,7 @@ const draw = async (request: SceneRequest) => {
   return {
     width,
     height,
+    kept: JSON.stringify(scene) === asGiven,
     pixels: base64(pixels),
     screen: base64(context.getImageData(0, 0, width, height).data),
   };

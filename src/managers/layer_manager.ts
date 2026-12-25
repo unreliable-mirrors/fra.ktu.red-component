@@ -1,4 +1,5 @@
 import type { Application } from "pixi.js";
+import { isInstanceOf } from "../helpers/instances.js";
 import { DataStore } from "../ktu/ui/core/data_store.js";
 import { EventDispatcher } from "../ktu/ui/core/event_dispatcher.js";
 import {
@@ -278,7 +279,7 @@ export const subscribeToLayerUpdates = (sceneStateId: string) => {
       ) as DisplayLayer[];
       //CREATE LAYERS IF THEY DONT EXIST, DESTROY LAYERS THAT DONT EXIST IN SCENESTATE
       for (const layerState of sceneState.layers) {
-        let layer = layers.find((l) => l.id === layerState.id);
+        let layer = layers.find((l) => isInstanceOf(l, layerState));
         if (!layer) {
           switch (layerState.type) {
             case "background":
@@ -320,7 +321,7 @@ export const subscribeToLayerUpdates = (sceneStateId: string) => {
       for (let i = layers.length - 1; i >= 0; i--) {
         const layer = layers[i]!;
         const existsInSceneState = sceneState.layers.some(
-          (ls: LayerState) => ls.id === layer.id,
+          (ls: LayerState) => isInstanceOf(layer, ls),
         );
         if (!existsInSceneState) {
           layer.unbind();
@@ -334,7 +335,7 @@ export const subscribeToLayerUpdates = (sceneStateId: string) => {
       //REPOSITION LAYERS IN ARRAY TO MATCH ORDER IN SCENESTATE, ALSO REPOSITION IN PIXI STAGE
       for (let i = 0; i < sceneState.layers.length; i++) {
         const layerState = sceneState.layers[i];
-        const layer = layers.find((l) => l.id === layerState.id);
+        const layer = layers.find((l) => isInstanceOf(l, layerState));
         if (layer) {
           console.log(
             "MAIN SPRITE",

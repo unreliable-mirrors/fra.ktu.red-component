@@ -321,7 +321,10 @@ export class VideoLayer extends DisplayLayer {
   }
 
   innerRepaint() {
-    if (this._state.imageHash) {
+    const content =
+      this._state.imageHash &&
+      getAsset(this.sceneStateId, this._state.imageHash, this._state.id);
+    if (content) {
       VideoSource.defaultOptions = {
         ...VideoSource.defaultOptions,
         loop: true,
@@ -331,12 +334,6 @@ export class VideoLayer extends DisplayLayer {
           ) || false,
       };
 
-      //GET THE CONTENT
-      const content = getAsset(
-        this.sceneStateId,
-        this._state.imageHash,
-        this._state.id,
-      );
       if (this.content && this.content === content) {
         this.reposition();
         this.applyPlaybackSpeed();

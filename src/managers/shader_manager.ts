@@ -1,4 +1,5 @@
 import type { Application } from "pixi.js";
+import { isInstanceOf } from "../helpers/instances.js";
 import { DataStore } from "../ktu/ui/core/data_store.js";
 import { EventDispatcher } from "../ktu/ui/core/event_dispatcher.js";
 import type { LayerState } from "../layers/ilayer.js";
@@ -141,7 +142,7 @@ export const subscribeToShaderUpdates = (sceneStateId: string) => {
         "instances." + sceneStateId + ".shaders",
       ) as ShaderLayer[];
       for (const shader of sceneState.shaders) {
-        let shaderInstance = shaders.find((l) => l.id === shader.id);
+        let shaderInstance = shaders.find((l) => isInstanceOf(l, shader));
         if (!shaderInstance) {
           switch (shader.type) {
             case "pixelate":
@@ -358,7 +359,7 @@ export const subscribeToShaderUpdates = (sceneStateId: string) => {
       for (let i = shaders.length - 1; i >= 0; i--) {
         const shaderInstance = shaders[i]!;
         const existsInSceneState = sceneState.shaders.some(
-          (ls: LayerState) => ls.id === shaderInstance.id,
+          (ls: LayerState) => isInstanceOf(shaderInstance, ls),
         );
         if (!existsInSceneState) {
           shaderInstance.unbind();
@@ -370,7 +371,7 @@ export const subscribeToShaderUpdates = (sceneStateId: string) => {
       }
 
       shaders = sceneState.shaders.map((shaderState) => {
-        return shaders.find((l) => l.id === shaderState.id);
+        return shaders.find((l) => isInstanceOf(l, shaderState));
       }) as ShaderLayer[];
 
       DataStore.getInstance().setStore(

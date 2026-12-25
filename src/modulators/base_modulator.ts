@@ -83,7 +83,20 @@ export abstract class BaseModulator implements IModulator {
     return !!getSignal(this.sceneStateId, signaledField)?.getValue();
   }
 
+  /** Lets go of every field that follows it, unless another modulator of its name is in the scene now. */
   unbind(): void {
+    const modulators = DataStore.getInstance().getStore(
+      this.sceneStateId + ".modulators",
+    ) as ModulatorState[];
+    // Such as when another scene took the place of the one that this was in: the fields are that scene's.
+    if (
+      modulators.some(
+        (modulator) =>
+          modulator !== this._state && modulator.name === this._state.name,
+      )
+    ) {
+      return;
+    }
     const layers = DataStore.getInstance().getStore(
       this.sceneStateId + ".layers",
     ) as DisplayLayerState[];
@@ -124,9 +137,6 @@ export abstract class BaseModulator implements IModulator {
         }
       }
     }
-    const modulators = DataStore.getInstance().getStore(
-      this.sceneStateId + ".modulators",
-    ) as ModulatorState[];
     for (const modulator of modulators) {
       for (const key in modulator.signaledFields) {
         if (modulator.signaledFields[key] === "modulator." + this._state.name) {

@@ -13,6 +13,12 @@ export type ShaderRequest = {
   [field: string]: unknown;
 };
 
+export type ModulatorRequest = {
+  type: string;
+  name: string;
+  [field: string]: unknown;
+};
+
 export type LayerRequest = {
   /** As a `data:` address, or empty for none. */
   picture: string;
@@ -26,6 +32,11 @@ export type SceneRequest = {
   layers: LayerRequest[];
   /** Over the whole scene. */
   shaders?: ShaderRequest[];
+  modulators?: ModulatorRequest[];
+  /** This one was open before, and this scene takes its place. */
+  over?: SceneRequest;
+  /** Its things have the ids of those that were open before. */
+  sameIds?: boolean;
   /** With its shaders from the start, as a file is opened. Otherwise they are added to what is already drawn. */
   opened?: boolean;
   /** Then, once all of that is drawn, each layer gets these fields too, or is removed. */
@@ -37,7 +48,12 @@ export type SceneRequest = {
 };
 
 /** `picture` is the scene with its transparency, and `screen` what the viewer shows. */
-export type Drawing = { picture: Picture; screen: Picture };
+export type Drawing = {
+  picture: Picture;
+  screen: Picture;
+  /** Nothing in the scene was changed by drawing it. */
+  kept: boolean;
+};
 
 const BROWSERS = [
   process.env.TEST_BROWSER,
@@ -102,7 +118,7 @@ export const drawScenes = async <Name extends string>(
     const drawings = {} as Record<Name, Drawing>;
     for (const name in scenes) {
       drawing = name;
-      const { width, height, pixels, screen } = await page.evaluate(
+      const { width, height, pixels, screen, kept } = await page.evaluate(
         (scene) => ((globalThis as any).tests as Page).draw(scene),
         scenes[name] as any,
       );
@@ -111,7 +127,7 @@ export const drawScenes = async <Name extends string>(
         height,
         pixels: Buffer.from(text, "base64"),
       });
-      drawings[name] = { picture: read(pixels), screen: read(screen) };
+      drawings[name] = { picture: read(pixels), screen: read(screen), kept };
     }
     return { drawings, errors };
   } finally {

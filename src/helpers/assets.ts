@@ -4,11 +4,15 @@ import { DataStore } from "../ktu/ui/core/data_store.js";
 export const ASSETS_CLIENTS: Record<string, number[]> = {};
 const VIDEO_EXT_REGEX = /\.(mp4|webm|ogv|mov|m4v)(\?.*)?(#.*)?$/i;
 
+/**
+ * Undefined if the scene doesn't have it. That is so for a moment while another scene takes the place of the one that is
+ * open: the layers of the old scene can be drawn once more, with the assets of the new one.
+ */
 export const getAsset = (
   sceneStateId: string,
   key: string,
   layerId: number,
-): string => {
+): string | undefined => {
   const assetsMap = DataStore.getInstance().getStore(
     sceneStateId + ".assets",
   ) as Record<string, string>;
@@ -16,7 +20,7 @@ export const getAsset = (
   if (ASSETS_CLIENTS[key].indexOf(layerId) === -1) {
     ASSETS_CLIENTS[key].push(layerId);
   }
-  return assetsMap[key]!;
+  return assetsMap[key];
 };
 
 export const isVideoAsset = (content: string): boolean => {

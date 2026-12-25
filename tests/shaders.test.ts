@@ -292,6 +292,41 @@ describe("masks", () => {
   });
 });
 
+describe("a file that is opened over what is open", () => {
+  test("follows its modulators", () => {
+    expect(
+      differing(draw("file"), draw("file, then changed"), ROUNDING),
+    ).toBeGreaterThan(1000);
+  });
+
+  for (const over of [
+    "over another",
+    "over another with the same ids",
+    "over itself before it was changed",
+    "over itself",
+  ]) {
+    test(`${over} looks as it does on its own`, () => {
+      expect(
+        differing(draw("file"), draw(`file ${over}`), ROUNDING),
+      ).toBe(0);
+    });
+
+    test(`${over} is not changed itself`, () => {
+      expect(drawings[`file ${over}`]!.kept).toBe(true);
+    });
+  }
+
+  test("shows what is changed in it from then on", () => {
+    expect(
+      differing(
+        draw("file, then changed"),
+        draw("file over itself before it was changed, then changed"),
+        ROUNDING,
+      ),
+    ).toBe(0);
+  });
+});
+
 describe("the order of the layers", () => {
   test("the upper one covers the lower one", () => {
     const { width, pixels } = draw("two layers");
