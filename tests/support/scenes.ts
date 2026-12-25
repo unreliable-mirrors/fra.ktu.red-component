@@ -76,6 +76,28 @@ export const REFERENCE_SCENES: Record<string, SceneRequest> = {
   "light_split-on": sceneOf("light_split", { darken: true, lighten: true }),
 };
 
+const perMask = (scene: (type: string) => SceneRequest, name: string) =>
+  Object.fromEntries(
+    ["mask_from", "mask_to"].map((type) => [`${type} ${name}`, scene(type)]),
+  );
+
+/** Moved, scaled and turned, each in another way. */
+const SMALL_BOTH: Partial<LayerRequest>[] = [
+  { scale: 0.7, panX: 0.4, panY: 0.55, rotation: 0.3 },
+  { scale: 0.6, panX: 0.55, panY: 0.45, rotation: -0.5, hFlip: true },
+];
+
+/** A mask on a layer, whose two layers have these fields. */
+const masked = (
+  type: string,
+  fields: Partial<LayerRequest>[] = [],
+): SceneRequest => ({
+  layers: onLayer(sceneOf(type)).layers.map((layer, i) => ({
+    ...layer,
+    ...fields[i],
+  })),
+});
+
 const small = (type: string, fields: object): SceneRequest => ({
   layers: [
     { picture: FLAT_PICTURE, scale: 0.5, shaders: [{ type, ...fields }] },
@@ -117,6 +139,37 @@ export const CHECK_SCENES: Record<string, SceneRequest> = {
       },
     ],
   },
+  ...perMask((type) => masked(type, SMALL_BOTH), "of moved layers"),
+  ...perMask(
+    (type) => ({ ...masked(type), then: SMALL_BOTH }),
+    "whose layers move",
+  ),
+  ...perMask(
+    (type) => ({ ...masked(type), then: [{}, SMALL_BOTH[1]!] }),
+    "whose other layer moves",
+  ),
+  ...perMask(
+    (type) => masked(type, [{}, SMALL_BOTH[1]!]),
+    "of a moved other layer",
+  ),
+  ...perMask((type) => {
+    const scene = masked(type, SMALL_BOTH);
+    const [own, other] = scene.layers as [LayerRequest, LayerRequest];
+    return {
+      layers: [own, { ...other, picture: "" }],
+      then: [{}, { picture: other.picture }],
+    };
+  }, "whose other layer gets its picture later"),
+  ...perMask(
+    (type) => ({ ...masked(type), then: [{}, "removed"] }),
+    "whose other layer is removed",
+  ),
+  ...perMask((type) => {
+    const { layers } = masked(type);
+    const own = layers[0]!;
+    const shaders = own.shaders!.map((shader) => ({ ...shader, layer: -1 }));
+    return { layers: [{ ...own, shaders }] };
+  }, "without another layer"),
   "mask_from a smaller layer, off": {
     layers: [
       {

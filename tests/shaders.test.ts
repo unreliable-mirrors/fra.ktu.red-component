@@ -211,17 +211,43 @@ describe("every shader", () => {
 });
 
 describe("masks", () => {
-  // Known bug: the place of the mask is computed before the layers have theirs.
   for (const type of ["mask_from", "mask_to"]) {
-    test.failing(`${type} is in place when its file is opened`, () => {
+    test(`${type} is in place when its file is opened`, () => {
       expect(
         differing(draw(type), draw(`${type}, opened`), ROUNDING),
       ).toBeLessThanOrEqual(PIXEL_TOLERANCE);
     });
+
+    const SAME = {
+      "whose layers move": "of moved layers",
+      "whose other layer moves": "of a moved other layer",
+      "whose other layer gets its picture later": "of moved layers",
+      "whose other layer is removed": "without another layer",
+    };
+    for (const [changed, expected] of Object.entries(SAME)) {
+      test(`${type} ${changed} is as if it had been so from the start`, () => {
+        expect(
+          differing(
+            draw(`${type} ${expected}`),
+            draw(`${type} ${changed}`),
+            ROUNDING,
+          ),
+        ).toBe(0);
+      });
+    }
+
+    test(`${type} follows the other layer`, () => {
+      expect(
+        differing(
+          draw(`${type} on a layer`),
+          draw(`${type} of a moved other layer`),
+          ROUNDING,
+        ),
+      ).toBeGreaterThan(1000);
+    });
   }
 
-  // Known bug: its place is computed from the size of whichever shader was drawn last.
-  test.failing("a mask stays in place under a layer with a shader", () => {
+  test("a mask stays in place under a layer with a shader", () => {
     const alone = draw("mask_from");
     const under = draw("mask_from under a layer with a shader");
     let moved = 0;

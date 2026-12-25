@@ -1,18 +1,9 @@
-import {
-  type UniformData,
-  Application,
-  Matrix,
-  Sprite,
-  Texture,
-  TextureMatrix,
-  TextureSource,
-} from "pixi.js";
+import type { UniformData } from "pixi.js";
 import { getCount } from "../../../helpers/ids.js";
+import { OtherLayerShader } from "../other_layer_shader.js";
 import { ShaderLayer, type ShaderLayerState } from "../shader_layer.js";
 import fragment from "./mask_to_shader.frag?raw";
 import vertex from "./mask_to_shader.vert?raw";
-import { DataStore } from "../../../ktu/ui/core/data_store.js";
-import { EventDispatcher } from "../../../ktu/ui/core/event_dispatcher.js";
 
 export type MaskToShaderState = ShaderLayerState & {
   lowThreshold: number;
@@ -21,21 +12,12 @@ export type MaskToShaderState = ShaderLayerState & {
   baseLayerId?: number;
 };
 
-type MaskToTexture = {
-  name: "base";
-  layerId?: number;
-  texture: Texture;
-  sprite: Sprite;
-  matrix: TextureMatrix;
-};
-
-export class MaskToShader extends ShaderLayer {
+export class MaskToShader extends OtherLayerShader {
   declare _state: MaskToShaderState;
   fragment: string = fragment;
-
-  base!: MaskToTexture;
-
-  handleLayerChangeWrapper: Function = this.handleLayerChange.bind(this);
+  layerField = "baseLayerId";
+  textureUniform = "uBaseTexture";
+  matrixUniform = "uBaseMatrix";
 
   static getDefaultState(sceneStateId: string): MaskToShaderState {
     return {
@@ -52,27 +34,12 @@ export class MaskToShader extends ShaderLayer {
     super(sceneStateId, state, owner);
   }
 
-  unbind(): void {
-    super.unbind();
-    EventDispatcher.getInstance().removeEventListener(
-      this.sceneStateId + ".layers.!" + this.base.layerId,
-      "frame",
-      this.handleLayerChangeWrapper,
-    );
-    this.base = undefined as any;
-  }
-
-  tick(time: any, loop: boolean): void {
-    super.tick(time, loop);
-    this.evaluateTexture();
-  }
-
   setupUniformValues(): { [key: string]: UniformData } {
     const lowThreshold = this.getFieldValue("lowThreshold");
     const topThreshold = this.getFieldValue("topThreshold");
 
     return {
-      uBaseMatrix: { value: new Matrix(), type: "mat3x3<f32>" },
+      ...super.setupUniformValues(),
       uLowThreshold: { value: lowThreshold, type: "f32" },
       uTopThreshold: { value: topThreshold, type: "f32" },
       uInverse: { value: this.getFieldBoolean("inverse") ? 1 : 0, type: "i32" },
@@ -89,101 +56,7 @@ export class MaskToShader extends ShaderLayer {
     this.uniforms.uniforms.uInverse = this.getFieldBoolean("inverse") ? 1 : 0;
   }
 
-  getExtraTextures(): { [key: string]: TextureSource } {
-    if (this.base === undefined) {
-      this.base = this.buildTexture("base", new Sprite());
-    }
-    return {
-      uBaseTexture: this.base.texture.source,
-    };
-  }
-
   getVertex(): string {
     return vertex;
-  }
-
-  buildTexture(name: "base", sprite: Sprite | null): MaskToTexture {
-    if (!sprite) {
-      console.log("No sprite for", name);
-      sprite = Sprite.from(Texture.EMPTY);
-    }
-    let texture = sprite.texture;
-    if (!texture) {
-      console.log("No texture for", name);
-      texture = Texture.EMPTY;
-    }
-
-    return {
-      name: name,
-      layerId: this._state.baseLayerId,
-      texture,
-      sprite,
-      matrix: new TextureMatrix(texture),
-    };
-  }
-
-  setBaseTexture(maskTex: MaskToTexture) {
-    const uniformMatrix = this.uniforms.uniforms.uBaseMatrix as Matrix;
-
-    if (maskTex.sprite.texture) {
-      (
-        DataStore.getInstance().getStore("application") as Application
-      ).renderer.filter
-        .calculateSpriteMatrix(uniformMatrix, maskTex.sprite)
-        .prepend(maskTex.matrix.mapCoord);
-
-      this.shader.resources.uBaseTexture = maskTex.texture.source;
-    } else {
-      console.log("No sprite texture for", maskTex.name);
-    }
-  }
-
-  evaluateTexture(force: boolean = false) {
-    const baseSprite = this.getBaseSprite();
-    if (baseSprite) {
-      const different = this.base.sprite.texture !== baseSprite.texture;
-      if (different || force) {
-        if (this.base.layerId && different) {
-          EventDispatcher.getInstance().removeEventListener(
-            this.sceneStateId + ".layers.!" + this.base.layerId,
-            "frame",
-            this.handleLayerChangeWrapper,
-          );
-        }
-        this.base = this.buildTexture("base", baseSprite);
-        this.setBaseTexture(this.base);
-        if (this.base.layerId && different) {
-          EventDispatcher.getInstance().addEventListener(
-            this.sceneStateId + ".layers.!" + this.base.layerId,
-            "frame",
-            this.handleLayerChangeWrapper,
-          );
-        }
-      }
-    }
-  }
-
-  handleLayerChange() {
-    this.evaluateTexture(true);
-  }
-
-  getBaseSprite(): Sprite | null {
-    const baseLayerId = this.getFieldValue("baseLayerId");
-    if (baseLayerId !== undefined) {
-      const baseLayer = DataStore.getInstance().getStore(
-        "instances." + this.sceneStateId + ".layers.!" + baseLayerId,
-      );
-      if (baseLayer) {
-        return baseLayer.mainSprite;
-      } else {
-        console.log("No layer found with id", baseLayerId);
-      }
-    }
-    return null;
-  }
-
-  onStateChange(): void {
-    super.onStateChange();
-    this.evaluateTexture();
   }
 }

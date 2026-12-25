@@ -14,7 +14,7 @@ export type ShaderRequest = {
 };
 
 export type LayerRequest = {
-  /** As a `data:` address. */
+  /** As a `data:` address, or empty for none. */
   picture: string;
   shaders?: ShaderRequest[];
   [field: string]: unknown;
@@ -26,6 +26,8 @@ export type SceneRequest = {
   shaders?: ShaderRequest[];
   /** With its shaders from the start, as a file is opened. Otherwise they are added to what is already drawn. */
   opened?: boolean;
+  /** Then, once all of that is drawn, each layer gets these fields too, or is removed. */
+  then?: (Partial<LayerRequest> | "removed")[];
 };
 
 /** `picture` is the scene with its transparency, and `screen` what the viewer shows. */

@@ -109,10 +109,15 @@ const draw = async (request: SceneRequest) => {
   store.setStore(SCENE, scene);
 
   const layers = () => store.getStore(`instances.${SCENE}.layers`) as any[];
-  await until("the pictures", () => {
-    showFrame();
-    return layers().every((layer) => layer.mainSprite?.texture?.width > 1);
-  });
+  const pictures = () =>
+    until("the pictures", () => {
+      showFrame();
+      return layers().every(
+        (layer) =>
+          !layer._state.imageHash || layer.mainSprite?.texture?.width > 1,
+      );
+    });
+  await pictures();
   showFrames();
   if (!request.opened) {
     const update = () => {
@@ -125,6 +130,27 @@ const draw = async (request: SceneRequest) => {
     update();
     chooseLayers.forEach((choose) => choose());
     update();
+  }
+
+  if (request.then) {
+    const changed = scene.layers.filter((layer, i) => {
+      const change = request.then![i] ?? {};
+      if (change === "removed") return false;
+      const { picture, ...fields } = change;
+      Object.assign(layer, fields);
+      if (picture) {
+        scene.assets[picture] = picture;
+        layer.imageHash = picture;
+      }
+      return true;
+    });
+    store.setStore(`${SCENE}.layers`, changed);
+    store.touchIds(`${SCENE}.layers`);
+    // A new picture takes a while. Anything else has to be right in the very next frame.
+    if (request.then.some((change) => change !== "removed" && change.picture)) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      await pictures();
+    }
   }
 
   // The viewer draws each frame over the last one, so this one starts from nothing.
