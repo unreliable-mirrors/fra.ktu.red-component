@@ -311,11 +311,16 @@ export class VideoLayer extends DisplayLayer {
     }
   }
 
-  innerRepaint() {
-    const application = DataStore.getInstance().getStore(
-      "application",
-    ) as Application;
+  /** Puts another sprite where the one of this layer was, so that the layers keep their order. */
+  private replaceSprite(sprite: Sprite | GifSprite): void {
+    const stage = this.mainSprite.parent!;
+    const position = stage.getChildIndex(this.mainSprite);
+    this.mainSprite.destroy();
+    this.mainSprite = sprite;
+    stage.addChildAt(sprite, position);
+  }
 
+  innerRepaint() {
     if (this._state.imageHash) {
       VideoSource.defaultOptions = {
         ...VideoSource.defaultOptions,
@@ -340,24 +345,26 @@ export class VideoLayer extends DisplayLayer {
         content.indexOf(".gif") >= 0
       ) {
         Assets.load(content).then((tex) => {
-          this.mainSprite.destroy();
-          this.mainSprite = new GifSprite({
-            source: tex,
-            animationSpeed: 1,
-            loop: true,
-            autoPlay:
-              DataStore.getInstance().getStore(
-                "instances." + this.sceneStateId + ".playing",
-              ) || false,
-            onFrameChange: (_currentFrame: number) => {
-              EventDispatcher.getInstance().dispatchEvent(
-                this.sceneStateId + ".layers.!" + this._state.id,
-                "frame",
-                { sprite: this.mainSprite },
-              );
-            },
-          });
-          application.stage.addChild(this.mainSprite);
+          // The layer was removed in the meantime.
+          if (!this.mainSprite) return;
+          this.replaceSprite(
+            new GifSprite({
+              source: tex,
+              animationSpeed: 1,
+              loop: true,
+              autoPlay:
+                DataStore.getInstance().getStore(
+                  "instances." + this.sceneStateId + ".playing",
+                ) || false,
+              onFrameChange: (_currentFrame: number) => {
+                EventDispatcher.getInstance().dispatchEvent(
+                  this.sceneStateId + ".layers.!" + this._state.id,
+                  "frame",
+                  { sprite: this.mainSprite },
+                );
+              },
+            }),
+          );
           this.reposition();
           this.applyPlaybackSpeed();
           this.reshader();
@@ -371,9 +378,8 @@ export class VideoLayer extends DisplayLayer {
           : content;
         const texturePromise = Assets.load<Texture>(textureSrc);
         texturePromise.then((resolvedTexture: Texture) => {
-          this.mainSprite.destroy();
-          this.mainSprite = Sprite.from(resolvedTexture);
-          application.stage.addChild(this.mainSprite);
+          if (!this.mainSprite) return;
+          this.replaceSprite(Sprite.from(resolvedTexture));
           this.reposition();
           this.applyPlaybackSpeed();
           this.reshader();
@@ -381,15 +387,7 @@ export class VideoLayer extends DisplayLayer {
       }
       this.content = content;
     } else if (this.content) {
-      const application = DataStore.getInstance().getStore(
-        "application",
-      ) as Application;
-      if (this.mainSprite) {
-        application.stage.removeChild(this.mainSprite);
-        this.mainSprite.destroy();
-      }
-      this.mainSprite = new Sprite();
-      application.stage.addChild(this.mainSprite);
+      this.replaceSprite(new Sprite());
       this.content = undefined;
     }
   }

@@ -17,6 +17,8 @@ export type LayerRequest = {
   /** As a `data:` address, or empty for none. */
   picture: string;
   shaders?: ShaderRequest[];
+  /** Its picture arrives only when those of all other layers are there. */
+  loadsLast?: boolean;
   [field: string]: unknown;
 };
 
@@ -28,6 +30,8 @@ export type SceneRequest = {
   opened?: boolean;
   /** Then, once all of that is drawn, each layer gets these fields too, or is removed. */
   then?: (Partial<LayerRequest> | "removed")[];
+  /** Then the removed layers come back, as when that is undone. */
+  broughtBack?: boolean;
   /** At the end the masks lose their layer: by undoing the choice, or by choosing none. */
   unchosen?: "undone" | "none";
 };

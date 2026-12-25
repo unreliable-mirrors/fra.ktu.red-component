@@ -292,6 +292,27 @@ describe("masks", () => {
   });
 });
 
+describe("the order of the layers", () => {
+  test("the upper one covers the lower one", () => {
+    const { width, pixels } = draw("two layers");
+    const middle = (100 * width + 150) * 4;
+    expect([...pixels.slice(middle, middle + 4)]).toEqual([200, 60, 120, 255]);
+  });
+
+  for (const loaded of [
+    "opened, the lower one loading last",
+    "the lower one getting its picture later",
+    "the lower one getting another picture",
+    "the lower one removed and brought back",
+  ]) {
+    test(`stays the same with ${loaded}`, () => {
+      expect(
+        differing(draw("two layers"), draw(`two layers, ${loaded}`), ROUNDING),
+      ).toBe(0);
+    });
+  }
+});
+
 describe("layers smaller than the scene", () => {
   // Known bugs: the shaders take the picture for as large as the texture it is drawn in, whose sides are powers of two.
   for (const type of ["blur", "hsb_blur"]) {

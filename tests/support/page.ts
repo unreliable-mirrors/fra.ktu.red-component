@@ -1,5 +1,5 @@
 // Runs in the browser: one viewer, which is given one scene after the other.
-import { Rectangle, Ticker, type Application } from "pixi.js";
+import { Assets, Rectangle, Ticker, type Application } from "pixi.js";
 import * as library from "../../dist/index.js";
 import type { SceneRequest } from "./browser.ts";
 
@@ -58,6 +58,25 @@ const application = (): Application => store.getStore("application");
 const showFrame = () => Ticker.shared.update((now += 20));
 const showFrames = () => [1, 2, 3].forEach(showFrame);
 
+const layers = () => store.getStore(`instances.${SCENE}.layers`) as any[];
+const hasPicture = (layer: any): boolean =>
+  !layer._state.imageHash || layer.mainSprite?.texture?.width > 1;
+
+/** The picture that arrives after all others, if the scene has one. */
+let lastPicture: string | undefined;
+const load = Assets.load.bind(Assets) as (address: string) => Promise<any>;
+(Assets as any).load = async (address: string) => {
+  const loaded = await load(address);
+  if (address === lastPicture) {
+    await until("the other pictures", () =>
+      layers().every(
+        (layer) => layer._state.imageHash === address || hasPicture(layer),
+      ),
+    );
+  }
+  return loaded;
+};
+
 const start = async (width: number, height: number) => {
   store.setStore(SCENE, emptyScene(width, height));
   document.body.append(library.RedViewerComponent({ sceneState: SCENE }));
@@ -79,6 +98,7 @@ const draw = async (request: SceneRequest) => {
   const ids = request.layers.map(() => nextId++);
   const chooseLayers: (() => void)[] = [];
   const unchooseLayers: (() => void)[] = [];
+  lastPicture = request.layers.find((layer) => layer.loadsLast)?.picture;
   const shaderState = ({ type, layer, ...fields }: any) => {
     const state = { ...defaultsOf(type), ...fields, id: nextId++ };
     const field = { mask_to: "baseLayerId", mask_from: "maskLayerId" }[
@@ -93,7 +113,7 @@ const draw = async (request: SceneRequest) => {
     }
     return state;
   };
-  scene.layers = request.layers.map(({ picture, shaders, ...fields }, i) => {
+  scene.layers = request.layers.map(({ picture, shaders, loadsLast, ...fields }, i) => {
     scene.assets[picture] = picture;
     return {
       ...defaultsOf("video"),
@@ -115,14 +135,10 @@ const draw = async (request: SceneRequest) => {
   }
   store.setStore(SCENE, scene);
 
-  const layers = () => store.getStore(`instances.${SCENE}.layers`) as any[];
   const pictures = () =>
     until("the pictures", () => {
       showFrame();
-      return layers().every(
-        (layer) =>
-          !layer._state.imageHash || layer.mainSprite?.texture?.width > 1,
-      );
+      return layers().every(hasPicture);
     });
   await pictures();
   showFrames();
@@ -139,6 +155,7 @@ const draw = async (request: SceneRequest) => {
     update();
   }
 
+  const allLayers = scene.layers;
   if (request.then) {
     const changed = scene.layers.filter((layer, i) => {
       const change = request.then![i] ?? {};
@@ -158,6 +175,12 @@ const draw = async (request: SceneRequest) => {
       await new Promise((resolve) => setTimeout(resolve, 100));
       await pictures();
     }
+  }
+
+  if (request.broughtBack) {
+    store.setStore(`${SCENE}.layers`, allLayers);
+    store.touchIds(`${SCENE}.layers`);
+    await pictures();
   }
 
   if (request.unchosen) {

@@ -109,6 +109,18 @@ const small = (type: string, fields: object): SceneRequest => ({
   ],
 });
 
+/** The upper one covers the middle of the lower one. */
+const twoLayers = (
+  lower: Partial<LayerRequest> = {},
+  scene: Partial<SceneRequest> = {},
+): SceneRequest => ({
+  layers: [
+    { picture: TEST_PICTURE, ...lower },
+    { picture: FLAT_PICTURE, scale: 0.5 },
+  ],
+  ...scene,
+});
+
 export const CHECK_SCENES: Record<string, SceneRequest> = {
   ...perShader((type) => sceneOf(type, OFF), "off"),
   ...perShader((type) => onLayer(sceneOf(type)), "on a layer"),
@@ -194,6 +206,24 @@ export const CHECK_SCENES: Record<string, SceneRequest> = {
   ...perMask(
     (type) => maskedBySmaller(type, { visible: false }),
     "a smaller layer, switched off",
+  ),
+  // The layers are updated once more after their pictures are there, which puts them in order.
+  "two layers": twoLayers({}, { then: [{}, {}] }),
+  "two layers, opened, the lower one loading last": twoLayers(
+    { loadsLast: true },
+    { opened: true },
+  ),
+  "two layers, the lower one getting its picture later": twoLayers(
+    { picture: "" },
+    { then: [{ picture: TEST_PICTURE }, {}] },
+  ),
+  "two layers, the lower one getting another picture": twoLayers(
+    { picture: MASK_PICTURE },
+    { then: [{ picture: TEST_PICTURE }, {}] },
+  ),
+  "two layers, the lower one removed and brought back": twoLayers(
+    {},
+    { then: ["removed", {}], broughtBack: true },
   ),
   "mask_from that hides nothing": {
     layers: [
