@@ -78,12 +78,19 @@ const draw = async (request: SceneRequest) => {
   const scene = emptyScene(width, height);
   const ids = request.layers.map(() => nextId++);
   const chooseLayers: (() => void)[] = [];
+  const unchooseLayers: (() => void)[] = [];
   const shaderState = ({ type, layer, ...fields }: any) => {
     const state = { ...defaultsOf(type), ...fields, id: nextId++ };
-    chooseLayers.push(() => {
-      if (type === "mask_to") state.baseLayerId = ids[layer];
-      if (type === "mask_from") state.maskLayerId = ids[layer];
-    });
+    const field = { mask_to: "baseLayerId", mask_from: "maskLayerId" }[
+      type as string
+    ];
+    if (field) {
+      chooseLayers.push(() => (state[field] = ids[layer]));
+      unchooseLayers.push(() => {
+        if (request.unchosen === "none") state[field] = null;
+        else delete state[field];
+      });
+    }
     return state;
   };
   scene.layers = request.layers.map(({ picture, shaders, ...fields }, i) => {
@@ -151,6 +158,12 @@ const draw = async (request: SceneRequest) => {
       await new Promise((resolve) => setTimeout(resolve, 100));
       await pictures();
     }
+  }
+
+  if (request.unchosen) {
+    unchooseLayers.forEach((unchoose) => unchoose());
+    store.touchIds(`${SCENE}.shaders`);
+    store.touchIds(`${SCENE}.layers`);
   }
 
   // The viewer draws each frame over the last one, so this one starts from nothing.

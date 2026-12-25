@@ -176,6 +176,18 @@ export const CHECK_SCENES: Record<string, SceneRequest> = {
     return { layers: [{ ...own, shaders }] };
   }, "without another layer"),
   ...perMask(
+    (type) => ({ ...masked(type), unchosen: "undone" }),
+    "whose choice of a layer is undone",
+  ),
+  ...perMask(
+    (type) => ({ ...masked(type), unchosen: "none" }),
+    "whose layer is changed to none",
+  ),
+  ...perMask(
+    (type) => ({ ...sceneOf(type), unchosen: "undone" }),
+    "on the scene whose choice of a layer is undone",
+  ),
+  ...perMask(
     (type) => maskedBySmaller(type, OFF),
     "a smaller layer, at dry/wet 0",
   ),

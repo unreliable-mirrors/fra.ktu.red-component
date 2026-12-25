@@ -28,6 +28,8 @@ export type SceneRequest = {
   opened?: boolean;
   /** Then, once all of that is drawn, each layer gets these fields too, or is removed. */
   then?: (Partial<LayerRequest> | "removed")[];
+  /** At the end the masks lose their layer: by undoing the choice, or by choosing none. */
+  unchosen?: "undone" | "none";
 };
 
 /** `picture` is the scene with its transparency, and `screen` what the viewer shows. */

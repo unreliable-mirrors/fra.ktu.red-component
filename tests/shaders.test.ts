@@ -221,6 +221,9 @@ describe("masks", () => {
       "whose other layer moves": "of a moved other layer",
       "whose other layer gets its picture later": "of moved layers",
       "whose other layer is removed": "without another layer",
+      "whose choice of a layer is undone": "without another layer",
+      "whose layer is changed to none": "without another layer",
+      "on the scene whose choice of a layer is undone": "without another layer",
     };
     for (const [changed, expected] of Object.entries(SAME)) {
       test(`${type} ${changed} is as if it had been so from the start`, () => {
@@ -233,6 +236,16 @@ describe("masks", () => {
         ).toBe(0);
       });
     }
+
+    test(`${type} without another layer doesn't show the one it had`, () => {
+      expect(
+        differing(
+          draw(`${type} on a layer`),
+          draw(`${type} without another layer`),
+          ROUNDING,
+        ),
+      ).toBeGreaterThan(1000);
+    });
 
     test(`${type} follows the other layer`, () => {
       expect(
