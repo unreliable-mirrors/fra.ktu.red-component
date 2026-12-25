@@ -13,6 +13,7 @@ const asAddress = (png: Buffer) =>
 const TEST_PICTURE = asAddress(paintTestPicture());
 const MASK_PICTURE = asAddress(paintMaskPicture());
 const FLAT_PICTURE = asAddress(paintFlatPicture());
+const HALF_TRANSPARENT_PICTURE = asAddress(paintFlatPicture(128));
 const RECTANGLE = asAddress(paintRectangle());
 const SMALL_GIF =
   "data:image/gif;base64,R0lGODlhAgACAIAAAAAAAP8AACwAAAAAAgACAAACAwQABQA7";
@@ -79,6 +80,14 @@ export const REFERENCE_SCENES: Record<string, SceneRequest> = {
     blue: 0.6,
   }),
   "light_split-on": sceneOf("light_split", { darken: true, lighten: true }),
+  "halftone-cmyk": sceneOf("halftone", { mode: "cmyk", angle: 0 }),
+  "halftone-transparent": sceneOf("halftone", {
+    size: 12,
+    angle: 20,
+    softness: 0.4,
+    color: "#ff0fc3",
+    transparent: true,
+  }),
 };
 
 const perMask = (scene: (type: string) => SceneRequest, name: string) =>
@@ -112,6 +121,14 @@ const small = (type: string, fields: object): SceneRequest => ({
   layers: [
     { picture: FLAT_PICTURE, scale: 0.5, shaders: [{ type, ...fields }] },
   ],
+});
+
+const halftone = (
+  picture: string,
+  layer: Partial<LayerRequest> = {},
+  fields: object = {},
+): SceneRequest => ({
+  layers: [{ picture, ...layer, shaders: [{ type: "halftone", ...fields }] }],
 });
 
 /** The upper one covers the middle of the lower one. */
@@ -244,6 +261,25 @@ export const CHECK_SCENES: Record<string, SceneRequest> = {
     saturationRadius: 10,
     lightnessRadius: 10,
   }),
+  "halftone of greys": halftone(MASK_PICTURE),
+  "halftone of greys, soft": halftone(MASK_PICTURE, {}, { softness: 1 }),
+  "halftone of greys, cmyk": halftone(MASK_PICTURE, {}, { mode: "cmyk" }),
+  "halftone without a size": halftone(MASK_PICTURE, {}, { size: 0 }),
+  "halftone, flat": halftone(FLAT_PICTURE),
+  "halftone, small": halftone(FLAT_PICTURE, { scale: 0.5 }),
+  "halftone, partly outside": halftone(FLAT_PICTURE, { panX: 0.2, panY: 0.8 }),
+  ...Object.fromEntries(
+    ["one colour", "cmyk"].flatMap((mode) =>
+      [true, false].flatMap((transparent) => {
+        const name = `halftone, ${mode}, ${transparent ? "transparent" : "on white"}`;
+        const fields = { mode, transparent, color: "#ff0fc3" };
+        return [
+          [name, halftone(FLAT_PICTURE, {}, fields)],
+          [`${name}, half`, halftone(HALF_TRANSPARENT_PICTURE, {}, fields)],
+        ];
+      }),
+    ),
+  ),
   "stroke, small": {
     layers: [
       {

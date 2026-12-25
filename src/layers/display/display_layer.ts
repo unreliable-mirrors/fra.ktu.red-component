@@ -104,6 +104,10 @@ import {
   BichromaticSplitShader,
   type BichromaticSplitShaderState,
 } from "../shaders/bichromatic_split/bichromatic_split_shader.js";
+import {
+  HalftoneShader,
+  type HalftoneShaderState,
+} from "../shaders/halftone/halftone_shader.js";
 
 export type DisplayLayerState = LayerState & {
   shaders: ShaderLayerState[];
@@ -349,6 +353,13 @@ export abstract class DisplayLayer extends BaseLayer {
             layer = new BichromaticSplitShader(
               this.sceneStateId,
               shader as BichromaticSplitShaderState,
+              this.sceneStateId + ".layers.!" + this._state.id + ".shaders",
+            );
+            break;
+          case "halftone":
+            layer = new HalftoneShader(
+              this.sceneStateId,
+              shader as HalftoneShaderState,
               this.sceneStateId + ".layers.!" + this._state.id + ".shaders",
             );
             break;

@@ -76,7 +76,8 @@ export const paintMaskPicture = (): Buffer =>
   });
 
 /** One colour everywhere. */
-export const paintFlatPicture = (): Buffer => paint(() => [200, 60, 120, 255]);
+export const paintFlatPicture = (alpha = 255): Buffer =>
+  paint(() => [200, 60, 120, alpha]);
 
 /** An opaque rectangle with nothing around it. */
 export const paintRectangle = (): Buffer =>

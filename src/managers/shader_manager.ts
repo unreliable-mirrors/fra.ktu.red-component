@@ -110,6 +110,10 @@ import {
   BichromaticSplitShader,
   type BichromaticSplitShaderState,
 } from "../layers/shaders/bichromatic_split/bichromatic_split_shader.js";
+import {
+  HalftoneShader,
+  type HalftoneShaderState,
+} from "../layers/shaders/halftone/halftone_shader.js";
 
 export const subscribeToShaderUpdates = (sceneStateId: string) => {
   DataStore.getInstance().setStore(
@@ -338,6 +342,13 @@ export const subscribeToShaderUpdates = (sceneStateId: string) => {
               shaderInstance = new BichromaticSplitShader(
                 sceneStateId,
                 shader as BichromaticSplitShaderState,
+                sceneStateId + ".shaders",
+              );
+              break;
+            case "halftone":
+              shaderInstance = new HalftoneShader(
+                sceneStateId,
+                shader as HalftoneShaderState,
                 sceneStateId + ".shaders",
               );
               break;

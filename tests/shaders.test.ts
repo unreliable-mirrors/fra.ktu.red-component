@@ -215,6 +215,103 @@ describe("every shader", () => {
   }
 });
 
+describe("halftone", () => {
+  const averageOf = (picture: Picture, left: number, right: number): number => {
+    let sum = 0;
+    for (let y = 0; y < picture.height; y++) {
+      for (let x = left; x < right; x++) {
+        sum += picture.pixels[(y * picture.width + x) * 4]!;
+      }
+    }
+    return sum / picture.height / (right - left);
+  };
+
+  for (const name of [
+    "halftone of greys",
+    "halftone of greys, soft",
+    "halftone of greys, cmyk",
+    "halftone without a size",
+  ]) {
+    test(`is as light as the picture: ${name}`, () => {
+      const greys = draw("mask picture");
+      for (let left = 0; left < greys.width; left += 50) {
+        const expected = averageOf(greys, left, left + 50);
+        const actual = averageOf(draw(name), left, left + 50);
+        expect(Math.abs(actual - expected)).toBeLessThan(6);
+      }
+    });
+  }
+
+  /** The dots of `b` that are `x` to the right and `y` below those of `a`, within a part of `a`. */
+  const differingDots = (
+    a: Picture,
+    b: Picture,
+    [left, top, right, bottom]: [number, number, number, number],
+    x = 0,
+    y = 0,
+  ): number => {
+    let count = 0;
+    for (let row = top; row < bottom; row++) {
+      for (let column = left; column < right; column++) {
+        const i = (row * a.width + column) * 4;
+        const j = ((row + y) * b.width + column + x) * 4;
+        count += Number(Math.abs(a.pixels[i]! - b.pixels[j]!) > ROUNDING);
+      }
+    }
+    return count;
+  };
+
+  test("the dots stay in place when the layer is resized", () => {
+    // The smaller one is from 75 to 225, and from 50 to 150.
+    const count = differingDots(
+      draw("halftone, flat"),
+      draw("halftone, small"),
+      [75, 50, 225, 150],
+    );
+    expect(count).toBe(0);
+  });
+
+  test("the dots move with the layer, also when part of it is outside", () => {
+    const count = differingDots(
+      draw("halftone, flat"),
+      draw("halftone, partly outside"),
+      [90, 0, 300, 140],
+      -90,
+      60,
+    );
+    expect(count).toBeLessThanOrEqual(PIXEL_TOLERANCE);
+  });
+
+  for (const name of [
+    "halftone, one colour, transparent",
+    "halftone, one colour, on white",
+    "halftone, cmyk, transparent",
+    "halftone, cmyk, on white",
+  ]) {
+    test(`a half transparent picture gets the same dots, half transparent: ${name}`, () => {
+      const whole = draw(name);
+      const half = {
+        ...whole,
+        pixels: whole.pixels.map((value) => Math.round((value * 128) / 255)),
+      };
+      // The colours of a half transparent picture are rounded more.
+      expect(differing(half, draw(`${name}, half`), 2 * ROUNDING)).toBe(0);
+    });
+  }
+
+  for (const name of ["halftone-cmyk", "halftone-transparent"]) {
+    test(`shows on the screen as it is exported: ${name}`, () => {
+      const { picture, screen } = drawings[name]!;
+      const onBlack = picture.pixels.map((value, i) =>
+        i % 4 === 3 ? 255 : value,
+      );
+      expect(
+        differing({ ...picture, pixels: onBlack }, screen, ROUNDING),
+      ).toBeLessThanOrEqual(PIXEL_TOLERANCE);
+    });
+  }
+});
+
 describe("masks", () => {
   for (const type of ["mask_from", "mask_to"]) {
     test(`${type} is in place when its file is opened`, () => {

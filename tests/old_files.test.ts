@@ -29,6 +29,7 @@ const FIRST_FIELDS: Record<string, string> = {
   brightness_posterize: `${SHADER} levels`,
   chroma: `${SHADER} color threshold not`,
   crosses: `${SHADER} gridSize crossSize lineThickness variableCrossSize`,
+  halftone: `${SHADER} size angle softness mode color transparent`,
   hlines: `${SHADER} distance thickness`,
   hnoise: `${SHADER} noiseSize lineThickness strength negative`,
   hsb_blur: `${SHADER} hueRadius saturationRadius lightnessRadius ignoreAlpha`,
