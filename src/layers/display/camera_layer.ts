@@ -14,16 +14,22 @@ export type CameraLayerState = DisplayLayerState & {
   cameraId: string;
 };
 
+const isRefusal = (error: unknown): boolean =>
+  error instanceof DOMException &&
+  ["NotAllowedError", "SecurityError"].includes(error.name);
+
 export class CameraLayer extends DisplayLayer {
   declare _state: CameraLayerState;
   declare mainSprite: Sprite;
 
   private stream?: MediaStream;
   private videoElement?: HTMLVideoElement;
-  private streamPromise?: Promise<void>;
-  private activeCameraId?: string;
-  /** The camera that was started last, whether it runs yet or not. */
-  private startingCameraId?: string;
+  /** What was chosen when a camera was last started, whether that runs, is still starting or failed. */
+  private triedCameraId?: string;
+  private isStarting: boolean = false;
+  private isRefused: boolean = false;
+  /** Kept while access is refused, as it tells when it is given. */
+  private access?: PermissionStatus;
 
   static getDefaultState(sceneStateId: string): CameraLayerState {
     return {
@@ -49,102 +55,97 @@ export class CameraLayer extends DisplayLayer {
       "application",
     ) as Application;
     application.stage.addChild(this.mainSprite);
+    navigator.mediaDevices?.addEventListener?.(
+      "devicechange",
+      this.handleDeviceChange,
+    );
   }
 
   innerRepaint(): void {
-    if (this.stream && this._state.cameraId !== this.activeCameraId) {
-      this.stopCameraStream();
-    }
-    void this.ensureCameraStream();
+    this.followChoice();
     this.reposition();
   }
 
   unbind(): void {
     super.unbind();
+    navigator.mediaDevices?.removeEventListener?.(
+      "devicechange",
+      this.handleDeviceChange,
+    );
     this.stopCameraStream();
   }
 
-  private async ensureCameraStream(): Promise<void> {
-    if (this.stream || this.streamPromise) {
-      return this.streamPromise;
+  /** Empty if the browser is to choose. */
+  private get chosenCameraId(): string {
+    const { cameraId } = this._state;
+    return !cameraId || cameraId === "default" ? "" : cameraId;
+  }
+
+  /** Not always the chosen one: that may not be connected. */
+  private get runningCameraId(): string | undefined {
+    return this.stream?.active
+      ? this.stream.getVideoTracks()[0]?.getSettings().deviceId
+      : undefined;
+  }
+
+  /** Starts the chosen camera, once: what fails isn't tried again at every repaint, as the browser may ask the user. */
+  private followChoice(): void {
+    const id = this.chosenCameraId;
+    if (this.isStarting || id === this.triedCameraId) {
+      return;
     }
-    if (
-      !navigator.mediaDevices ||
-      !navigator.mediaDevices.getUserMedia ||
-      !navigator.mediaDevices.enumerateDevices
-    ) {
+    if (id && id === this.runningCameraId) {
+      this.triedCameraId = id;
+      return;
+    }
+    void this.startCamera(id);
+  }
+
+  private async startCamera(id: string): Promise<void> {
+    this.triedCameraId = id;
+    this.isRefused = false;
+    this.access = undefined;
+    this.stopCameraStream();
+    if (!navigator.mediaDevices?.getUserMedia) {
       console.warn("[CameraLayer] Media devices are not available");
       return;
     }
 
-    this.streamPromise = this.startCameraStream()
-      .catch((error) => {
-        console.error("[CameraLayer] Failed to initialize camera", error);
-      })
-      .finally(() => {
-        this.streamPromise = undefined;
-        // Another camera was chosen while this one started.
-        if (this.mainSprite && this.startingCameraId !== this._state.cameraId) {
-          void this.ensureCameraStream();
-        }
-      });
-
-    return this.streamPromise;
-  }
-
-  private async resolveCameraId(): Promise<string> {
-    const devices = await navigator.mediaDevices.enumerateDevices();
-    const cameras = devices.filter((device) => device.kind === "videoinput");
-
-    const storedCameraId = this._state.cameraId;
-    const cameraExists = cameras.some(
-      (camera) => camera.deviceId === storedCameraId,
-    );
-
-    if (storedCameraId && cameraExists) {
-      return storedCameraId;
-    }
-
-    const firstCameraId = cameras[0]?.deviceId || "";
-    this._state.cameraId = firstCameraId;
-    return firstCameraId;
-  }
-
-  private async startCameraStream(): Promise<void> {
-    this.startingCameraId = this._state.cameraId;
-    const cameraId = await this.resolveCameraId();
-    this.startingCameraId = cameraId;
-    const isWanted = () =>
-      !!this.mainSprite && this._state.cameraId === cameraId;
-
-    const constraintsToTry: MediaStreamConstraints[] = [];
-    if (cameraId) {
-      constraintsToTry.push({
-        video: { deviceId: { exact: cameraId } },
-        audio: false,
-      });
-      constraintsToTry.push({
-        video: { deviceId: { ideal: cameraId } },
-        audio: false,
-      });
-    }
-    constraintsToTry.push({ video: true, audio: false });
-
-    let stream: MediaStream | undefined;
-    let lastError: unknown;
-    for (const constraints of constraintsToTry) {
-      try {
-        stream = await navigator.mediaDevices.getUserMedia(constraints);
-        break;
-      } catch (error) {
-        lastError = error;
+    this.isStarting = true;
+    try {
+      await this.showStream(await this.openStream(id), id);
+    } catch (error) {
+      console.error("[CameraLayer] Failed to initialize camera", error);
+      if (isRefusal(error)) {
+        this.isRefused = true;
+        await this.awaitAccess();
       }
     }
-
-    if (!stream) {
-      throw lastError;
+    this.isStarting = false;
+    // Another camera was chosen while this one started.
+    if (this.mainSprite) {
+      this.followChoice();
     }
+  }
 
+  /** Of the camera with this id, or of any other if that can't be used. The scene keeps what was chosen. */
+  private async openStream(id: string): Promise<MediaStream> {
+    if (id) {
+      try {
+        return await navigator.mediaDevices.getUserMedia({
+          video: { deviceId: { exact: id } },
+          audio: false,
+        });
+      } catch (error) {
+        if (isRefusal(error)) {
+          throw error;
+        }
+      }
+    }
+    return navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+  }
+
+  private async showStream(stream: MediaStream, id: string): Promise<void> {
     const videoElement = document.createElement("video");
     videoElement.autoplay = true;
     videoElement.muted = true;
@@ -152,7 +153,7 @@ export class CameraLayer extends DisplayLayer {
     videoElement.srcObject = stream;
     await videoElement.play().catch(() => undefined);
 
-    if (!isWanted()) {
+    if (!this.mainSprite || this.chosenCameraId !== id) {
       videoElement.srcObject = null;
       for (const track of stream.getTracks()) {
         track.stop();
@@ -163,9 +164,60 @@ export class CameraLayer extends DisplayLayer {
     this.stream = stream;
     this.videoElement = videoElement;
     this.mainSprite.texture = Texture.from(videoElement);
-    this.activeCameraId = cameraId;
+    // When it is unplugged, not when this stops it.
+    stream
+      .getVideoTracks()[0]
+      ?.addEventListener("ended", this.handleDeviceChange);
     this.reposition();
   }
+
+  private async awaitAccess(): Promise<void> {
+    // Not every browser can tell.
+    const access = await navigator.permissions
+      ?.query({ name: "camera" as PermissionName })
+      .catch(() => undefined);
+    if (!access) {
+      return;
+    }
+    this.access = access;
+    access.onchange = () => {
+      if (
+        access.state === "granted" &&
+        access === this.access &&
+        this.mainSprite
+      ) {
+        void this.startCamera(this.chosenCameraId);
+      }
+    };
+  }
+
+  /** The chosen camera may be there now, or the one that ran may be gone. */
+  private handleDeviceChange = async (): Promise<void> => {
+    const id = this.triedCameraId;
+    const isRunning = !!this.stream?.active;
+    if (
+      id === undefined ||
+      this.isRefused ||
+      (isRunning && (!id || id === this.runningCameraId))
+    ) {
+      return;
+    }
+    const devices = await navigator.mediaDevices
+      .enumerateDevices()
+      .catch(() => []);
+    const isUseful = devices.some(
+      ({ kind, deviceId }) =>
+        kind === "videoinput" && (!isRunning || deviceId === id),
+    );
+    if (
+      isUseful &&
+      this.mainSprite &&
+      !this.isStarting &&
+      id === this.triedCameraId
+    ) {
+      void this.startCamera(id);
+    }
+  };
 
   private stopCameraStream(): void {
     if (this.videoElement) {
@@ -179,7 +231,6 @@ export class CameraLayer extends DisplayLayer {
       }
       this.stream = undefined;
     }
-    this.activeCameraId = undefined;
   }
 
   private reposition(): void {

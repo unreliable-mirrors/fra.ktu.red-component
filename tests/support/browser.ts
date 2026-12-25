@@ -100,8 +100,8 @@ export const drawScenes = async <Name extends string>(
   scenes: Record<Name, SceneRequest>,
 ): Promise<{
   drawings: Record<Name, Drawing>;
-  /** The cameras that run after another one was chosen, and after the layer was removed. */
-  cameras: { chosen: string[]; removed: string[] };
+  /** What becomes of a layer with a camera, after each step. */
+  cameras: Awaited<ReturnType<Page["chooseCameras"]>>;
   /** How many videos are loaded, play and are shown, after each step. */
   videos: Awaited<ReturnType<Page["replaceVideos"]>>;
   errors: string[];

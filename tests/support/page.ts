@@ -265,52 +265,118 @@ const draw = async (request: SceneRequest) => {
   };
 };
 
-/** Which cameras run after another one is chosen while the first one starts, and after a layer is removed so early. */
+/** What becomes of a layer whose camera is chosen, changed, missing or refused. */
 const chooseCameras = async () => {
-  const streams: Record<string, MediaStream> = {};
+  let connected = ["first", "second", "third"];
+  let refused = false;
+  /** While this is there, a camera starts only once it is done. */
+  let held: Promise<void> | undefined;
   let release = () => {};
-  const asked: string[] = [];
-  Object.defineProperty(navigator, "mediaDevices", {
-    value: {
-      enumerateDevices: async () =>
-        ["first", "second", "third"].map((deviceId) => ({
-          kind: "videoinput",
-          deviceId,
-        })),
-      getUserMedia: async ({ video }: any) => {
-        const id = video.deviceId.exact;
-        asked.push(id);
-        await new Promise<void>((resolve) => (release = resolve));
-        const canvas = document.createElement("canvas");
-        canvas.getContext("2d")!.fillRect(0, 0, 10, 10);
-        return (streams[id] = canvas.captureStream());
-      },
+  const hold = () => {
+    held = new Promise((resolve) => (release = resolve));
+  };
+  let streams: { id: string; stream: MediaStream }[] = [];
+  let asked: string[] = [];
+  const devices = Object.assign(new EventTarget(), {
+    enumerateDevices: async () =>
+      connected.map((deviceId) => ({ kind: "videoinput", deviceId })),
+    getUserMedia: async ({ video }: any) => {
+      asked.push(video.deviceId?.exact ?? "any");
+      await held;
+      if (refused) throw new DOMException("Refused", "NotAllowedError");
+      const id = video.deviceId?.exact ?? connected[0];
+      if (!connected.includes(id)) {
+        throw new DOMException("Not there", "OverconstrainedError");
+      }
+      const canvas = document.createElement("canvas");
+      canvas.getContext("2d")!.fillRect(0, 0, 10, 10);
+      const stream = canvas.captureStream();
+      stream.getVideoTracks()[0]!.getSettings = () => ({ deviceId: id });
+      streams.push({ id, stream });
+      return stream;
     },
   });
-  const isAsked = (id: string) =>
-    until(`the ${id} camera`, () => asked.includes(id));
-  const running = () =>
-    Object.keys(streams).filter((id) => streams[id]!.active);
+  Object.defineProperty(navigator, "mediaDevices", { value: devices });
+  const connect = (...ids: string[]) => {
+    connected = ids;
+    devices.dispatchEvent(new Event("devicechange"));
+  };
+  const errors: string[] = [];
+  const logError = console.error;
+  console.error = (...args) => errors.push(args.map(String).join(" "));
 
-  const layer = { ...defaultsOf("camera"), id: nextId++, cameraId: "first" };
+  const settle = async () => {
+    for (let i = 0; i < 10; i++) {
+      store.touchIds(`${SCENE}.layers`);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+  };
+  /** Since the last time, over several repaints. */
+  const look = async () => {
+    await settle();
+    const seen = {
+      asked,
+      running: streams.filter(({ stream }) => stream.active).map(({ id }) => id),
+      saved: layers()[0]?._state.cameraId,
+      errors: errors.splice(0),
+    };
+    asked = [];
+    return seen;
+  };
   const { width, height } = application().canvas;
-  store.setStore(SCENE, { ...emptyScene(width, height), layers: [layer] });
-  await isAsked("first");
-  layer.cameraId = "second";
-  store.touchIds(`${SCENE}.layers`);
-  release();
-  await isAsked("second");
-  release();
-  await until("the second camera to run", () => !!layers()[0].stream);
-  const chosen = running();
+  const open = (cameraId?: string) => {
+    const layer = { ...defaultsOf("camera"), id: nextId++, cameraId };
+    store.setStore(SCENE, { ...emptyScene(width, height), layers: [layer] });
+    return layer;
+  };
+  const choose = (layer: any, cameraId: string) => {
+    layer.cameraId = cameraId;
+    store.touchIds(`${SCENE}.layers`);
+  };
 
-  layer.cameraId = "third";
-  store.touchIds(`${SCENE}.layers`);
-  await isAsked("third");
+  const seen: Record<string, Awaited<ReturnType<typeof look>>> = {};
+  hold();
+  let layer = open("first");
+  choose(layer, "second");
+  release();
+  seen["another one while the first starts"] = await look();
+
+  hold();
+  choose(layer, "third");
   store.setStore(`${SCENE}.layers`, []);
   release();
-  await new Promise((resolve) => setTimeout(resolve, 200));
-  return { chosen, removed: running() };
+  seen["a layer that is removed while it starts"] = await look();
+
+  held = undefined;
+  layer = open("");
+  seen["no choice"] = await look();
+  choose(layer, "first");
+  seen["the one that runs already"] = await look();
+  choose(layer, "second");
+  seen["another one"] = await look();
+  choose(layer, "");
+  seen["no choice again"] = await look();
+  open("default");
+  seen["the word default"] = await look();
+
+  open("fourth");
+  seen["one that isn't connected"] = await look();
+  connect("first", "second");
+  seen["another one is unplugged"] = await look();
+  connect("first", "fourth");
+  seen["it is connected later"] = await look();
+
+  refused = true;
+  layer = open("first");
+  seen["access is refused"] = await look();
+  connect("first", "second");
+  seen["access is refused, and another is connected"] = await look();
+  choose(layer, "second");
+  seen["access is refused to another one"] = await look();
+
+  store.setStore(`${SCENE}.layers`, []);
+  console.error = logError;
+  return seen;
 };
 
 /** The videos of the page that are loaded, that play, and that a layer shows, after each of these steps. */

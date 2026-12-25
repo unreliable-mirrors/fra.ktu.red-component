@@ -378,14 +378,56 @@ describe("only the videos that are shown are loaded, and play", () => {
   }
 });
 
-describe("a camera that takes a while to start", () => {
-  test("makes way for the one that was chosen in the meantime", () => {
-    expect(cameras.chosen).toEqual(["second"]);
-  });
-
-  test("is switched off if its layer is gone", () => {
-    expect(cameras.removed).toEqual([]);
-  });
+describe("a layer shows the chosen camera, and leaves the choice as it is", () => {
+  const REFUSED =
+    "[CameraLayer] Failed to initialize camera NotAllowedError: Refused";
+  type Seen = Partial<(typeof cameras)[string]>;
+  // "any" is for the browser to choose, and it chooses the first one here.
+  const SEEN: Record<string, Seen> = {
+    "another one while the first starts": {
+      asked: ["first", "second"],
+      running: ["second"],
+      saved: "second",
+    },
+    "a layer that is removed while it starts": { asked: ["third"] },
+    "no choice": { asked: ["any"], running: ["first"], saved: "" },
+    "the one that runs already": { running: ["first"], saved: "first" },
+    "another one": { asked: ["second"], running: ["second"], saved: "second" },
+    "no choice again": { asked: ["any"], running: ["first"], saved: "" },
+    "the word default": {
+      asked: ["any"],
+      running: ["first"],
+      saved: "default",
+    },
+    "one that isn't connected": {
+      asked: ["fourth", "any"],
+      running: ["first"],
+      saved: "fourth",
+    },
+    "another one is unplugged": { running: ["first"], saved: "fourth" },
+    "it is connected later": {
+      asked: ["fourth"],
+      running: ["fourth"],
+      saved: "fourth",
+    },
+    "access is refused": {
+      asked: ["first"],
+      saved: "first",
+      errors: [REFUSED],
+    },
+    "access is refused, and another is connected": { saved: "first" },
+    "access is refused to another one": {
+      asked: ["second"],
+      saved: "second",
+      errors: [REFUSED],
+    },
+  };
+  const NOTHING = { asked: [], running: [], saved: undefined, errors: [] };
+  for (const [step, seen] of Object.entries(SEEN)) {
+    test(step, () => {
+      expect(cameras[step]!).toEqual({ ...NOTHING, ...seen });
+    });
+  }
 });
 
 describe("the order of the layers", () => {
