@@ -26,7 +26,7 @@ vec3 hsv2rgb(vec3 c)
 }
 
 void main(){
-    vec4 oTex = texture(uTexture, vTextureCoord);
+    vec4 oTex = texture2D(uTexture, vTextureCoord);
     
     if(oTex.a == 0.0){
         gl_FragColor = oTex;
