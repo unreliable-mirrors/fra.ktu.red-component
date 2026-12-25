@@ -177,7 +177,37 @@ const OTHER_FILE: SceneRequest = {
 
 const MOVED: Partial<LayerRequest>[] = [{ panY: 0.3 }, { panX: 0.8 }];
 
+/** What files from before the summer of 2026 lack, and some from the first weeks. */
+const ADDED_FIELDS = [
+  "signaledFields",
+  "boundingBox",
+  "fillCanvas",
+  "rotation",
+  "alphaDryWet",
+];
+
+const ADDED_TO: Record<string, string[]> = {
+  bayer_dithering: ["pixelSize"],
+  crosses: ["not"],
+  luma_key: ["lowThreshold", "topThreshold"],
+  montecarlo: ["not"],
+  posterize: ["threshold"],
+  primary_dithering: ["black", "white", "color1", "color2", "color3"],
+};
+
+const old = (type: string, fields: object = {}): SceneRequest => ({
+  ...sceneOf(type, fields),
+  opened: true,
+  without: [...ADDED_FIELDS, ...(ADDED_TO[type] ?? [])],
+});
+
 export const CHECK_SCENES: Record<string, SceneRequest> = {
+  ...perShader((type) => old(type), "in an old file"),
+  "luma_key in an old file": old("luma_key", { threshold: 0.4 }),
+  "luma_key with one threshold": sceneOf("luma_key", {
+    lowThreshold: 0.4,
+    topThreshold: 0.4,
+  }),
   file: FILE,
   "file over another": { ...FILE, over: OTHER_FILE },
   "file over another with the same ids": {

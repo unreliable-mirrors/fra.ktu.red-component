@@ -3,6 +3,7 @@ import { KTUComponent } from "../ktu/ui/core/ktu_component.js";
 import type { SceneState } from "../types/red_scene_state.js";
 import { Application, Ticker, type ApplicationOptions } from "pixi.js";
 import { DataStore } from "../ktu/ui/core/data_store.js";
+import { completeScene } from "../helpers/old_files.js";
 import { subscribeToLayerUpdates } from "../managers/layer_manager.js";
 import { subscribeToShaderUpdates } from "../managers/shader_manager.js";
 import { subscribeToModulatorUpdates } from "../managers/modulator_manager.js";
@@ -79,6 +80,12 @@ class RedViewer extends KTUComponent {
             this.elapsedTime,
           );
         },
+      );
+      // Each time a scene is put in the store, and before anything of it is drawn.
+      EventDispatcher.getInstance().addEventListener(
+        this.sceneStateId,
+        "update",
+        completeScene,
       );
       subscribeToModulatorUpdates(this.sceneStateId);
       subscribeToLayerUpdates(this.sceneStateId);

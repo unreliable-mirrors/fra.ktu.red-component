@@ -192,6 +192,13 @@ describe("every shader", () => {
       ).toBeLessThanOrEqual(PIXEL_TOLERANCE);
     });
 
+    check(`${type} looks the same in an old file`, () => {
+      const now = type === "luma_key" ? "luma_key with one threshold" : type;
+      expect(
+        differing(draw(now), draw(`${type} in an old file`), ROUNDING),
+      ).toBe(0);
+    });
+
     check(`${type} shows on the screen as it is exported`, () => {
       const exported = draw(type);
       const onBlack = Uint8Array.from(exported.pixels, (value, i) =>

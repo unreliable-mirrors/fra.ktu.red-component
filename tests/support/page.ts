@@ -149,6 +149,13 @@ const draw = async (request: SceneRequest) => {
     ...modulator,
     id: nextId++,
   }));
+  const things = [...scene.layers, ...scene.shaders, ...scene.modulators];
+  for (const thing of things.flatMap((thing) => [
+    thing,
+    ...(thing.shaders ?? []),
+  ])) {
+    for (const field of request.without ?? []) delete thing[field];
+  }
   const asGiven = JSON.stringify(scene);
   store.setStore(SCENE, scene);
 

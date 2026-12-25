@@ -39,6 +39,8 @@ export type SceneRequest = {
   sameIds?: boolean;
   /** With its shaders from the start, as a file is opened. Otherwise they are added to what is already drawn. */
   opened?: boolean;
+  /** Its things lack these fields, as in a file from before they were added. */
+  without?: string[];
   /** Then, once all of that is drawn, each layer gets these fields too, or is removed. */
   then?: (Partial<LayerRequest> | "removed")[];
   /** Then the removed layers come back, as when that is undone. */
