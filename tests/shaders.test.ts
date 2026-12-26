@@ -351,6 +351,18 @@ describe("halftone", () => {
     return count;
   };
 
+  for (const mode of ["one colour", "cmyk"]) {
+    test(`the grid is at 45 degrees by default: ${mode}`, () => {
+      const dots = draw(`halftone of one grey, ${mode}`);
+      const moved = (x: number, y: number) =>
+        differingDots(dots, dots, [20, 20, 280, 180], x, y);
+      expect(moved(10, 10)).toBeLessThanOrEqual(PIXEL_TOLERANCE);
+      expect(moved(-10, 10)).toBeLessThanOrEqual(PIXEL_TOLERANCE);
+      // Between the dots.
+      expect(moved(10, 0)).toBeGreaterThan(10_000);
+    });
+  }
+
   test("the dots stay in place when the layer is resized", () => {
     // The smaller one is from 75 to 225, and from 50 to 150.
     const count = differingDots(

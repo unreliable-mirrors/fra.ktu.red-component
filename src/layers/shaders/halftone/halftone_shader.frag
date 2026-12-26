@@ -121,7 +121,7 @@ void main(){
             printed = (1.0 - vec3(c, m, y)) * (1.0 - k);
             paper = (1.0 - c) * (1.0 - m) * (1.0 - y) * (1.0 - k);
         } else {
-            paper = 1.0 - grid(pixel, size, uAngle, vec4(0.0), own);
+            paper = 1.0 - grid(pixel, size, uAngle + 45.0, vec4(0.0), own);
             printed = mix(uColor.rgb, vec3(1.0), paper);
         }
         tex = uTransparent == 1 ? vec4(printed - paper, 1.0 - paper) : vec4(printed, 1.0);

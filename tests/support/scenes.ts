@@ -19,6 +19,7 @@ const FLAT_PICTURE = asAddress(paintFlatPicture());
 const HALF_TRANSPARENT_PICTURE = asAddress(paintFlatPicture(128));
 const COLOURS = asAddress(paintColours());
 const HALF_TRANSPARENT_COLOURS = asAddress(paintColours(128));
+const FLAT_GREY = asAddress(paintTwoColours([128, 128, 128], [128, 128, 128]));
 const RECTANGLE = asAddress(paintRectangle());
 /** Hues just below and just above 0. */
 const TWO_REDS = asAddress(paintTwoColours([230, 20, 50], [230, 50, 20]));
@@ -102,10 +103,10 @@ export const REFERENCE_SCENES: Record<string, SceneRequest> = {
     blue: 0.6,
   }),
   "light_split-on": sceneOf("light_split", { darken: true, lighten: true }),
-  "halftone-cmyk": sceneOf("halftone", { mode: "cmyk", angle: 0 }),
+  "halftone-cmyk": sceneOf("halftone", { mode: "cmyk" }),
   "halftone-transparent": sceneOf("halftone", {
     size: 12,
-    angle: 20,
+    angle: -25,
     softness: 0.4,
     color: "#ff0fc3",
     transparent: true,
@@ -638,6 +639,17 @@ export const CHECK_SCENES: Record<string, SceneRequest> = {
   "halftone of greys, soft": halftone(MASK_PICTURE, {}, { softness: 1 }),
   "halftone of greys, cmyk": halftone(MASK_PICTURE, {}, { mode: "cmyk" }),
   "halftone without a size": halftone(MASK_PICTURE, {}, { size: 0 }),
+  // In a grid at 45 degrees, each dot has others 10 pixels across and 10 down from it.
+  "halftone of one grey, one colour": halftone(
+    FLAT_GREY,
+    {},
+    { size: 10 * Math.SQRT2 },
+  ),
+  "halftone of one grey, cmyk": halftone(
+    FLAT_GREY,
+    {},
+    { size: 10 * Math.SQRT2, mode: "cmyk" },
+  ),
   "halftone, flat": halftone(FLAT_PICTURE),
   "halftone, small": halftone(FLAT_PICTURE, { scale: 0.5 }),
   "halftone, partly outside": halftone(FLAT_PICTURE, { panX: 0.2, panY: 0.8 }),

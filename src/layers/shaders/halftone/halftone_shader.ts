@@ -13,6 +13,7 @@ import fragment from "./halftone_shader.frag?raw";
 
 export type HalftoneShaderState = ShaderLayerState & {
   size: number;
+  /** How many degrees the dots are turned from their usual angles: black, and one colour, at 45. */
   angle: number;
   softness: number;
   mode: "one colour" | "cmyk";
@@ -30,7 +31,7 @@ export class HalftoneShader extends ShaderLayer {
       type: "halftone",
       name: "halftone_" + getCount(sceneStateId),
       size: 8,
-      angle: 45,
+      angle: 0,
       softness: 0,
       mode: "one colour",
       color: "#000000",
