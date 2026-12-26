@@ -112,6 +112,14 @@ export const paintTwoColours = (
   right: [number, number, number],
 ): Buffer => paint((x) => [...(x < WIDTH / 2 ? left : right), 255]);
 
+/** A red disc in the middle, and cyan around it. */
+export const paintDisc = (): Buffer =>
+  paint((x, y) =>
+    Math.hypot(x + 0.5 - WIDTH / 2, y + 0.5 - HEIGHT / 2) < 50
+      ? [255, 0, 0, 255]
+      : [0, 255, 255, 255],
+  );
+
 /** An opaque rectangle with nothing around it. */
 export const paintRectangle = (): Buffer =>
   paint((x, y) =>

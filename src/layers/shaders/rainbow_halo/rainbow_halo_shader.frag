@@ -19,6 +19,10 @@ const float PI = 3.14159265358979;
 const float MOST_ARMS = 64.0;
 // In all arms together. Rounded up, so that every arm has as many.
 const float SAMPLES = 256.0;
+// The rays of the swirl, once around. Only with a whole number do the last and the first meet without a seam.
+const float RAYS = 3.0;
+// How far the rays move the hue at most, in rainbows.
+const float SWIRL = 0.4;
 
 vec3 hsv2rgb(vec3 c) {
     vec4 K = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
@@ -53,8 +57,11 @@ vec3 calmColour(vec4 tex)
     return sum.rgb / sum.a;
 }
 
-/** The average of the hues around a pixel, or its own where there are none. What is transparent has none. */
-float hueAround(float own)
+/**
+ * The average of the hues around a pixel, or its own where there are none. What is transparent has none. `swirl` is how
+ * far the twist moves the rainbow there, from -1 to 1.
+ */
+float hueAround(float own, out float swirl)
 {
     // The hues are in blocks. The last one across or down is that whose middle is still in the picture. Beyond an edge
     // the picture goes on as it is at that edge.
@@ -67,6 +74,8 @@ float hueAround(float own)
     float steps = ceil(SAMPLES / uArms);
     float samples = steps * uArms;
     vec2 sum = vec2(0.0);
+    // Where the other hues are, and the sum of their squares.
+    vec3 others = vec3(0.0);
     for (float i = 0.0; i < SAMPLES + MOST_ARMS; i++) {
         if (i >= samples) {
             break;
@@ -77,11 +86,31 @@ float hueAround(float own)
         float away = (i - arm * steps + fract(arm * 0.61803399 + 0.5)) / steps;
         // The first one points up.
         float angle = 2.0 * PI * arm / uArms - 0.5 * PI + uTwist * away;
-        vec2 place = vTextureCoord + vec2(cos(angle), sin(angle)) * away * uRadius * uInputSize.zw;
+        vec2 direction = vec2(cos(angle), sin(angle));
+        vec2 place = vTextureCoord + direction * away * uRadius * uInputSize.zw;
         vec4 hues = texture(uHues, clamp(place - start, first, last) / uBlock * uHuesScale);
-        sum += hues.rb + hues.ga / 255.0;
+        vec2 found = hues.rb + hues.ga / 255.0;
+        sum += found;
+        float further = found.x - own * found.y;
+        others += vec3(direction, further) * further;
     }
-    return sum.y > 0.0 ? sum.x / sum.y : own;
+    swirl = 0.0;
+    if (sum.y <= 0.0) {
+        return own;
+    }
+    float around = sum.x / sum.y;
+    float all = abs(around - own) * sum.y;
+    if (uTwist != 0.0 && all > 0.0) {
+        // How much of what is around has another hue: half of it beside an edge, and nothing where the halo ends. It
+        // tells how far the edge is, whatever the two hues are.
+        float near = min(all * all / (others.z * samples), 1.0);
+        // In the middle of a spot the others are on all sides, and there is no direction to follow.
+        float clear = smoothstep(0.1, 0.5, length(others.xy) / all);
+        float ray = clear > 0.0 ? RAYS * atan(others.y, others.x) : 0.0;
+        // The nearer the edge, the further the rays are turned.
+        swirl = clear * sin(ray - RAYS * uTwist * near);
+    }
+    return around;
 }
 
 void main(){
@@ -92,7 +121,8 @@ void main(){
         vec3 own = ownColour(oTex);
         float hue = hueOf(calmColour(oTex));
         // Going from one hue to another as plain numbers runs through all those between: that is the rainbow.
-        float moved = (hueAround(hue) - hue) * uTurns;
+        float swirl;
+        float moved = (hueAround(hue, swirl) - hue) * uTurns;
 
         // Where the hue isn't moved, the colour stays as it is. From there the rainbow fades in.
         float halo = smoothstep(0.0, 0.06, abs(moved));
@@ -103,7 +133,10 @@ void main(){
         saturation = min(saturation + (1.0 - saturation) * glow, 1.0);
         light = min(light + (1.0 - light) * 0.6 * glow, 1.0);
 
-        vec3 rainbow = hsv2rgb(vec3(hue + moved + uShift, saturation, light));
+        // A small twist moves the rainbow little, and a larger one winds it up further.
+        swirl *= SWIRL * (1.0 - exp(-abs(uTwist))) * smoothstep(0.0, 0.3, abs(moved));
+
+        vec3 rainbow = hsv2rgb(vec3(hue + moved + swirl + uShift, saturation, light));
         tex.rgb = mix(own, rainbow, halo) * oTex.a;
     }
 

@@ -14,6 +14,7 @@ import {
 import {
   CHECK_SCENES,
   GRIDS,
+  HALO_ARMS,
   KEEP_ONE_COLOUR,
   LINES,
   LUMA_KEYS,
@@ -402,27 +403,29 @@ describe("halftone", () => {
 });
 
 describe("rainbow_halo", () => {
+  /** From 0 for red up to 6 for red again. */
+  const hueOf = (colour: number[]) => {
+    const [red, green, blue] = colour as [number, number, number];
+    const light = Math.max(red, green, blue);
+    const strength = light - Math.min(red, green, blue);
+    return strength === 0
+      ? 0
+      : light === red
+        ? ((green - blue) / strength + 6) % 6
+        : light === green
+          ? 2 + (blue - red) / strength
+          : 4 + (red - green) / strength;
+  };
+
   /** The hue from 0 to 6, and how light it is, of each pixel of one row. */
   const rowOf = (name: string) => {
     const { width, pixels } = draw(name);
     return Array.from({ length: width }, (_, x) => {
       const start = (100 * width + x) * 4;
-      const [red, green, blue] = [...pixels.slice(start, start + 3)] as [
-        number,
-        number,
-        number,
-      ];
-      const light = Math.max(red, green, blue);
-      const strength = light - Math.min(red, green, blue);
-      const hue =
-        strength === 0
-          ? 0
-          : light === red
-            ? ((green - blue) / strength + 6) % 6
-            : light === green
-              ? 2 + (blue - red) / strength
-              : 4 + (red - green) / strength;
-      return { hue, light, strength };
+      const colour = [...pixels.slice(start, start + 3)];
+      const light = Math.max(...colour);
+      const strength = light - Math.min(...colour);
+      return { hue: hueOf(colour), light, strength };
     });
   };
 
@@ -491,6 +494,61 @@ describe("rainbow_halo", () => {
     expect(
       differing(start, draw("rainbow_halo shifted halfway"), ROUNDING),
     ).toBeGreaterThan(1000);
+  });
+
+  /** The hues on a circle within the disc, 10 pixels from its edge. */
+  const aroundDisc = (arms: number, twist: number) => {
+    const { width, height, pixels } = draw(
+      `rainbow_halo of a disc, ${arms} arms, twist ${twist}`,
+    );
+    return Array.from({ length: 720 }, (_, i) => {
+      const angle = (i / 720) * 2 * Math.PI;
+      const x = Math.floor(width / 2 + 40 * Math.cos(angle));
+      const y = Math.floor(height / 2 + 40 * Math.sin(angle));
+      const start = (y * width + x) * 4;
+      return hueOf([...pixels.slice(start, start + 3)]);
+    });
+  };
+  const apart = (a: number, b: number) =>
+    Math.min(Math.abs(a - b), 6 - Math.abs(a - b));
+  /** How far the twist moves the hues, on average. */
+  const movedBy = (arms: number, twist: number) => {
+    const still = aroundDisc(arms, 0);
+    const moved = aroundDisc(arms, twist).map((hue, i) => apart(hue, still[i]!));
+    return moved.reduce((sum, value) => sum + value) / moved.length;
+  };
+
+  for (const arms of HALO_ARMS) {
+    test(`swirls with ${arms} arms, and more with more twist`, () => {
+      expect(movedBy(arms, 0.01)).toBeLessThan(0.02);
+      expect(movedBy(arms, 30)).toBeGreaterThan(0.2);
+      expect(movedBy(arms, 180)).toBeGreaterThan(movedBy(arms, 30) * 1.5);
+    });
+  }
+
+  test("swirls the other way with a twist below 0", () => {
+    const hues = aroundDisc(32, 90);
+    const others = aroundDisc(32, -90);
+    const moved = hues.filter((hue, i) => apart(hue, others[i]!) > 0.3);
+    expect(moved.length).toBeGreaterThan(200);
+  });
+
+  test("has no seam in its swirl", () => {
+    for (const twist of [30, 90, -90]) {
+      const hues = aroundDisc(32, twist);
+      hues.forEach((hue, i) => {
+        expect(apart(hue, hues.at(i - 1)!)).toBeLessThan(0.5);
+      });
+    }
+  });
+
+  test("swirls on a layer as on the scene, and is back at the start when it is shifted all the way", () => {
+    const start = draw("rainbow_halo-twist");
+    for (const name of ["on a layer", "shifted all the way"]) {
+      expect(
+        differing(start, draw(`rainbow_halo that twists, ${name}`), ROUNDING),
+      ).toBeLessThanOrEqual(PIXEL_TOLERANCE);
+    }
   });
 
   test("shows on the screen as it is exported, with few arms that twist", () => {

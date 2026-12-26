@@ -28,7 +28,10 @@ export type RainbowHaloShaderState = ShaderLayerState & {
   shift: number;
   /** In how many directions it looks: few give stars and spikes in place of rings. */
   arms: number;
-  /** How many degrees the arms turn from the middle to their ends. */
+  /**
+   * Swirls the rainbow around whatever has the halo: its rays turn by so many degrees from one end of the halo to the
+   * other. Below 0 they turn the other way. The arms turn as far, from the middle to their ends.
+   */
   twist: number;
   /** How much more colourful and lighter the halo is, from 0 to 1. */
   glow: number;

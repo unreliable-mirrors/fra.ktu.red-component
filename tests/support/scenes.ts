@@ -2,6 +2,7 @@ import { AVAILABLE_SHADERS } from "../../dist/index.js";
 import type { LayerRequest, SceneRequest, ShaderRequest } from "./browser.ts";
 import {
   paintColours,
+  paintDisc,
   paintFlatPicture,
   paintMaskPicture,
   paintRectangle,
@@ -22,6 +23,7 @@ const RECTANGLE = asAddress(paintRectangle());
 /** Hues just below and just above 0. */
 const TWO_REDS = asAddress(paintTwoColours([230, 20, 50], [230, 50, 20]));
 const RED_AND_CYAN = asAddress(paintTwoColours([255, 0, 0], [0, 255, 255]));
+const DISC = asAddress(paintDisc());
 const GREY_AND_BLUE = asAddress(paintTwoColours([128, 128, 128], [0, 0, 255]));
 const SMALL_GIF =
   "data:image/gif;base64,R0lGODlhAgACAIAAAAAAAP8AACwAAAAAAgACAAACAwQABQA7";
@@ -116,6 +118,7 @@ export const REFERENCE_SCENES: Record<string, SceneRequest> = {
     twist: 90,
     glow: 1,
   }),
+  "rainbow_halo-twist": sceneOf("rainbow_halo", { twist: 180 }),
 };
 
 /** Settings that make a shader treat colours in another way than its default values do. */
@@ -155,10 +158,10 @@ export const OTHER_VALUES: Record<string, [type: string, fields: object]> = {
     "rainbow_halo",
     { turns: 1, arms: 64, glow: 0 },
   ],
-  // With more glow, the few shades of a half transparent grey get different hues.
+  // With more glow or turns, the few shades of a half transparent grey get different hues.
   "rainbow_halo, few arms that twist": [
     "rainbow_halo",
-    { radius: 60, shift: 0.4, arms: 3, twist: 90, glow: 0.3 },
+    { radius: 60, turns: 1, shift: 0.4, arms: 3, twist: 90, glow: 0.3 },
   ],
 };
 
@@ -395,6 +398,9 @@ const halftone = (
   layers: [{ picture, ...layer, shaders: [{ type: "halftone", ...fields }] }],
 });
 
+export const HALO_ARMS = [5, 32, 64];
+export const HALO_TWISTS = [0, 0.01, 30, 90, -90, 180];
+
 const rainbowHalo = (picture: string, fields: object): SceneRequest => ({
   layers: [{ picture, shaders: [{ type: "rainbow_halo", ...fields }] }],
 });
@@ -612,6 +618,21 @@ export const CHECK_SCENES: Record<string, SceneRequest> = {
   "rainbow_halo without a radius": rainbowHalo(RED_AND_CYAN, { radius: 0 }),
   "rainbow_halo shifted all the way": sceneOf("rainbow_halo", { shift: 1 }),
   "rainbow_halo shifted halfway": sceneOf("rainbow_halo", { shift: 0.5 }),
+  "rainbow_halo that twists, shifted all the way": sceneOf("rainbow_halo", {
+    twist: 180,
+    shift: 1,
+  }),
+  "rainbow_halo that twists, on a layer": onLayer(
+    sceneOf("rainbow_halo", { twist: 180 }),
+  ),
+  ...Object.fromEntries(
+    HALO_ARMS.flatMap((arms) =>
+      HALO_TWISTS.map((twist) => [
+        `rainbow_halo of a disc, ${arms} arms, twist ${twist}`,
+        rainbowHalo(DISC, { arms, twist, glow: 0 }),
+      ]),
+    ),
+  ),
   "halftone of greys": halftone(MASK_PICTURE),
   "halftone of greys, soft": halftone(MASK_PICTURE, {}, { softness: 1 }),
   "halftone of greys, cmyk": halftone(MASK_PICTURE, {}, { mode: "cmyk" }),
