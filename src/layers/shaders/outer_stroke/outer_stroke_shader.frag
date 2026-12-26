@@ -1,8 +1,10 @@
+precision highp float;
 in vec2 vTextureCoord;
 
 uniform sampler2D uTexture;
 uniform vec4 uDryWet;
-uniform vec2 uSize;
+uniform vec4 uInputSize;
+uniform vec4 uInputClamp;
 
 uniform vec4 uStrokeColor;
 uniform float uThickness;
@@ -11,7 +13,6 @@ uniform float uAlphaThreshold;
 
 void main(){
     vec4 oTex = texture(uTexture, vTextureCoord);
-    vec2 texel = 1.0 / uSize;
 
     float thickness = max(uThickness, 0.0);
     float softness = clamp(uSoftness, 0.0, 1.0);
@@ -39,11 +40,12 @@ void main(){
 
             for (float j = 1.0; j <= radialSteps; j += 1.0) {
                 float radius = maxRadius * j / radialSteps;
-                vec2 samplePos = vTextureCoord + dir * radius * texel;
+                // In pixels of the picture's texture, which isn't the size of the scene.
+                vec2 samplePos = vTextureCoord + dir * radius * uInputSize.zw;
                 float cover = smoothstep(
                     uAlphaThreshold - edge,
                     uAlphaThreshold + edge,
-                    texture(uTexture, samplePos).a
+                    texture(uTexture, clamp(samplePos, uInputClamp.xy, uInputClamp.zw)).a
                 );
 
                 if (cover >= 0.5 && prevCover < 0.5) {

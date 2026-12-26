@@ -24,7 +24,6 @@ export class BlurShader extends ShaderLayer {
 
   constructor(sceneStateId: string, state: BlurShaderState, owner: string) {
     super(sceneStateId, state, owner);
-    console.trace();
   }
 
   setupUniformValues(): { [key: string]: UniformData } {

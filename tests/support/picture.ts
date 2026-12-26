@@ -106,6 +106,12 @@ export const paintColours = (alpha = 255): Buffer =>
 export const paintFlatPicture = (alpha = 255): Buffer =>
   paint(() => [200, 60, 120, alpha]);
 
+/** One colour on the left, and another on the right. */
+export const paintTwoColours = (
+  left: [number, number, number],
+  right: [number, number, number],
+): Buffer => paint((x) => [...(x < WIDTH / 2 ? left : right), 255]);
+
 /** An opaque rectangle with nothing around it. */
 export const paintRectangle = (): Buffer =>
   paint((x, y) =>

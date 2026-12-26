@@ -13,9 +13,11 @@ import {
 } from "./support/picture.ts";
 import {
   CHECK_SCENES,
+  KEEP_ONE_COLOUR,
   LUMA_KEYS,
   OTHER_VALUES,
   REFERENCE_SCENES,
+  STROKES,
 } from "./support/scenes.ts";
 
 const PICTURES = resolve(import.meta.dir, "pictures");
@@ -633,30 +635,104 @@ describe("the order of the layers", () => {
 });
 
 describe("layers smaller than the scene", () => {
-  // Known bugs: the shaders take the picture for as large as the texture it is drawn in, whose sides are powers of two.
-  for (const type of ["blur", "hsb_blur"]) {
-    test.failing(`${type} treats all edges the same`, () => {
-      const drawn = draw(`${type}, small`);
-      // The layer is from 75 to 225, and from 50 to 150.
-      const [left, right] = [alphaAt(drawn, 76, 100), alphaAt(drawn, 223, 100)];
-      const [top, bottom] = [alphaAt(drawn, 150, 51), alphaAt(drawn, 150, 148)];
-      expect(Math.abs(left - right)).toBeLessThanOrEqual(ROUNDING);
-      expect(Math.abs(top - bottom)).toBeLessThanOrEqual(ROUNDING);
+  for (const type of Object.keys(KEEP_ONE_COLOUR)) {
+    test(`${type} leaves one colour as it is, up to every edge`, () => {
+      const [one, half] = [
+        draw("one colour, small"),
+        draw("half transparent colour, small"),
+      ];
+      expect(differing(one, draw(`${type} of one colour`), ROUNDING)).toBe(0);
+      expect(
+        differing(one, draw(`${type} of one colour, on the scene`), ROUNDING),
+      ).toBe(0);
+      expect(
+        differing(half, draw(`${type} of a half transparent colour`), ROUNDING),
+      ).toBe(0);
     });
   }
 
-  test.failing("Outer Stroke is as thick as it says", () => {
-    const drawn = draw("stroke, small");
-    // The rectangle is from 120 to 180, and from 76 to 124; what is opaque on its middle lines is it and two strokes.
-    let across = 0;
-    let down = 0;
-    for (let x = 0; x < drawn.width; x++) {
-      across += Number(alphaAt(drawn, x, 100) > 127);
+  for (const type of ["bayer_dithering", "primary_dithering"]) {
+    test(`${type} fills the blocks at every edge`, () => {
+      const drawn = draw(`${type} of one colour`);
+      const one = draw("one colour, small");
+      let differ = 0;
+      for (let i = 3; i < one.pixels.length; i += 4) {
+        differ += Number(one.pixels[i] !== drawn.pixels[i]);
+      }
+      expect(differ).toBe(0);
+    });
+  }
+
+  for (const [name, [, sides]] of Object.entries(STROKES)) {
+    test(`Outer Stroke is as thick as it says, on every side: ${name}`, () => {
+      const drawn = draw(`stroke of ${name}`);
+      const opaqueIn = (x: number, y: number, width: number, height: number) => {
+        let count = 0;
+        for (let row = y; row < y + height; row++) {
+          for (let column = x; column < x + width; column++) {
+            count += Number(alphaAt(drawn, column, row) > 127);
+          }
+        }
+        return count;
+      };
+      const { left, top, right, bottom } = sides;
+      const { width, height } = drawn;
+      expect({
+        left: opaqueIn(0, 100, left, 1),
+        right: opaqueIn(right, 100, width - right, 1),
+        top: opaqueIn(150, 0, 1, top),
+        bottom: opaqueIn(150, bottom, 1, height - bottom),
+      }).toEqual({ left: 12, right: 12, top: 12, bottom: 12 });
+    });
+  }
+});
+
+test("Outer Stroke gives a picture that covers the scene no edge to blur", () => {
+  expect(
+    differing(
+      draw("one colour everywhere"),
+      draw("blur of one colour everywhere"),
+      ROUNDING,
+    ),
+  ).toBe(0);
+});
+
+describe("hsb_blur averages hues round the colour circle", () => {
+  /** One row, as red, green, blue and alpha for each pixel. */
+  const rowOf = (name: string): number[][] => {
+    const { width, pixels } = draw(name);
+    return Array.from({ length: width }, (_, x) => [
+      ...pixels.slice((100 * width + x) * 4, (100 * width + x) * 4 + 4),
+    ]);
+  };
+
+  test("two reds give red", () => {
+    for (const [red, green, blue] of rowOf("hsb_blur of two reds")) {
+      expect(red).toBeGreaterThan(220);
+      expect(Math.max(green!, blue!)).toBeLessThan(60);
     }
-    for (let y = 0; y < drawn.height; y++) {
-      down += Number(alphaAt(drawn, 150, y) > 127);
+  });
+
+  test("grey doesn't pull a colour towards red", () => {
+    for (const [red, green, blue] of rowOf("hsb_blur of grey and blue")) {
+      expect(Math.abs(red! - green!)).toBeLessThanOrEqual(ROUNDING);
+      expect(blue).toBeGreaterThanOrEqual(red! - ROUNDING);
     }
-    expect(Math.abs((across - 60) / 2 - 12)).toBeLessThanOrEqual(1);
-    expect(Math.abs((down - 48) / 2 - 12)).toBeLessThanOrEqual(1);
+  });
+
+  test("opposite hues go over into each other without a hard rim", () => {
+    const row = rowOf("hsb_blur of red and cyan");
+    for (let x = 1; x < row.length; x++) {
+      const step = Math.max(
+        ...row[x]!.map((value, channel) => Math.abs(value - row[x - 1]![channel]!)),
+      );
+      expect(step).toBeLessThan(80);
+    }
+  });
+
+  test("changes nothing when nothing around a pixel counts", () => {
+    expect(
+      differing(original, draw("hsb_blur of nothing around"), ROUNDING),
+    ).toBe(0);
   });
 });

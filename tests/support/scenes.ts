@@ -6,6 +6,7 @@ import {
   paintMaskPicture,
   paintRectangle,
   paintTestPicture,
+  paintTwoColours,
 } from "./picture.ts";
 
 const asAddress = (png: Buffer) =>
@@ -18,6 +19,10 @@ const HALF_TRANSPARENT_PICTURE = asAddress(paintFlatPicture(128));
 const COLOURS = asAddress(paintColours());
 const HALF_TRANSPARENT_COLOURS = asAddress(paintColours(128));
 const RECTANGLE = asAddress(paintRectangle());
+/** Hues just below and just above 0. */
+const TWO_REDS = asAddress(paintTwoColours([230, 20, 50], [230, 50, 20]));
+const RED_AND_CYAN = asAddress(paintTwoColours([255, 0, 0], [0, 255, 255]));
+const GREY_AND_BLUE = asAddress(paintTwoColours([128, 128, 128], [0, 0, 255]));
 const SMALL_GIF =
   "data:image/gif;base64,R0lGODlhAgACAIAAAAAAAP8AACwAAAAAAgACAAACAwQABQA7";
 
@@ -208,6 +213,69 @@ const small = (type: string, fields: object): SceneRequest => ({
   ],
 });
 
+/** What these make of one colour is that same colour, also at the edges, whatever they read around a pixel. */
+export const KEEP_ONE_COLOUR: Record<string, object> = {
+  anaglyph: { pixelSize: 10 },
+  blur: { radius: 10 },
+  crosses: { gridSize: 37, crossSize: 40, lineThickness: 80 },
+  hnoise: { noiseSize: 40, lineThickness: 4, strength: 1 },
+  hsb_blur: { hueRadius: 10, saturationRadius: 10, lightnessRadius: 10 },
+  pixelate: { pixelSize: 37 },
+  scramble: { range: 30 },
+};
+
+/** A stroke of 12 pixels around what is from `left` to `right` and from `top` to `bottom`. */
+const stroke = (picture: string, layer: object): SceneRequest => ({
+  layers: [{ picture, ...layer }],
+  shaders: [{ type: "outer_stroke", thickness: 12 }],
+});
+type Sides = { left: number; top: number; right: number; bottom: number };
+export const STROKES: Record<string, [SceneRequest, Sides]> = Object.fromEntries(
+  (
+    [
+      [
+        "a small layer",
+        stroke(RECTANGLE, { scale: 0.6 }),
+        { left: 120, top: 76, right: 180, bottom: 124 },
+      ],
+      [
+        "a smaller layer",
+        stroke(RECTANGLE, { scale: 0.3 }),
+        { left: 135, top: 88, right: 165, bottom: 112 },
+      ],
+      [
+        "a layer as large as the scene",
+        stroke(RECTANGLE, {}),
+        { left: 100, top: 60, right: 200, bottom: 140 },
+      ],
+      [
+        "a picture that reaches its own edges",
+        stroke(FLAT_PICTURE, { scale: 0.5 }),
+        { left: 75, top: 50, right: 225, bottom: 150 },
+      ],
+    ] as [string, SceneRequest, Sides][]
+  ).flatMap(([name, scene, sides]) => [
+    [`${name}, on the layer`, [onLayer(scene), sides]],
+    [`${name}, on the scene`, [scene, sides]],
+  ]),
+);
+
+const hsbBlur = (picture: string, radius: number): SceneRequest => ({
+  layers: [
+    {
+      picture,
+      shaders: [
+        {
+          type: "hsb_blur",
+          hueRadius: radius,
+          saturationRadius: radius,
+          lightnessRadius: radius,
+        },
+      ],
+    },
+  ],
+});
+
 const halftone = (
   picture: string,
   layer: Partial<LayerRequest> = {},
@@ -359,12 +427,48 @@ export const CHECK_SCENES: Record<string, SceneRequest> = {
   ...perShader((type) => onLayer(sceneOf(type)), "on a layer"),
   "mask picture": { layers: [{ picture: MASK_PICTURE }] },
 
-  "blur, small": small("blur", { radius: 10 }),
-  "hsb_blur, small": small("hsb_blur", {
-    hueRadius: 10,
-    saturationRadius: 10,
-    lightnessRadius: 10,
+  "one colour, small": {
+    layers: [{ picture: FLAT_PICTURE, scale: 0.5 }],
+  },
+  "half transparent colour, small": {
+    layers: [{ picture: HALF_TRANSPARENT_PICTURE, scale: 0.5 }],
+  },
+  ...Object.fromEntries(
+    Object.entries(KEEP_ONE_COLOUR).flatMap(([type, fields]) => {
+      const onSmall = small(type, fields);
+      const half = { ...onSmall.layers[0]!, picture: HALF_TRANSPARENT_PICTURE };
+      return [
+        [`${type} of one colour`, onSmall],
+        [`${type} of a half transparent colour`, { layers: [half] }],
+        [
+          `${type} of one colour, on the scene`,
+          {
+            layers: [{ picture: FLAT_PICTURE, scale: 0.5 }],
+            shaders: [{ type, ...fields }],
+          },
+        ],
+      ];
+    }),
+  ),
+  "bayer_dithering of one colour": small("bayer_dithering", { pixelSize: 37 }),
+  "primary_dithering of one colour": small("primary_dithering", {
+    pixelSize: 37,
   }),
+  ...Object.fromEntries(
+    Object.entries(STROKES).map(([name, [scene]]) => [`stroke of ${name}`, scene]),
+  ),
+  "blur of one colour everywhere": {
+    layers: [{ picture: FLAT_PICTURE }],
+    shaders: [
+      { type: "blur", radius: 10 },
+      { type: "outer_stroke", thickness: 12 },
+    ],
+  },
+  "one colour everywhere": { layers: [{ picture: FLAT_PICTURE }] },
+  "hsb_blur of two reds": hsbBlur(TWO_REDS, 20),
+  "hsb_blur of red and cyan": hsbBlur(RED_AND_CYAN, 20),
+  "hsb_blur of grey and blue": hsbBlur(GREY_AND_BLUE, 20),
+  "hsb_blur of nothing around": hsbBlur(TEST_PICTURE, 0),
   "halftone of greys": halftone(MASK_PICTURE),
   "halftone of greys, soft": halftone(MASK_PICTURE, {}, { softness: 1 }),
   "halftone of greys, cmyk": halftone(MASK_PICTURE, {}, { mode: "cmyk" }),
@@ -384,15 +488,6 @@ export const CHECK_SCENES: Record<string, SceneRequest> = {
       }),
     ),
   ),
-  "stroke, small": {
-    layers: [
-      {
-        picture: RECTANGLE,
-        scale: 0.6,
-        shaders: [{ type: "outer_stroke", thickness: 12 }],
-      },
-    ],
-  },
 
   "mask_from, opened": { ...onLayer(sceneOf("mask_from")), opened: true },
   "mask_to, opened": { ...onLayer(sceneOf("mask_to")), opened: true },

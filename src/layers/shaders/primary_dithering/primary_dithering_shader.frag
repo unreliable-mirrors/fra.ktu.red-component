@@ -3,6 +3,7 @@ in vec2 vTextureCoord;
 
 uniform sampler2D uTexture;
 uniform vec4 uInputSize;
+uniform vec4 uInputClamp;
 
 uniform float uMatrixSize;
 uniform float uPixelSize;
@@ -48,7 +49,8 @@ vec2 unmapCoord( vec2 coord )
     coord -= uInputSize.zw;
     coord /= uInputSize.xy;
 
-    return coord;
+    // What is around the picture in its texture isn't part of it.
+    return clamp(coord, uInputClamp.xy, uInputClamp.zw);
 }
 
 vec3 primaryProportions(vec3 residual)
