@@ -399,6 +399,109 @@ describe("halftone", () => {
   }
 });
 
+describe("rainbow_halo", () => {
+  /** The hue from 0 to 6, and how light it is, of each pixel of one row. */
+  const rowOf = (name: string) => {
+    const { width, pixels } = draw(name);
+    return Array.from({ length: width }, (_, x) => {
+      const start = (100 * width + x) * 4;
+      const [red, green, blue] = [...pixels.slice(start, start + 3)] as [
+        number,
+        number,
+        number,
+      ];
+      const light = Math.max(red, green, blue);
+      const strength = light - Math.min(red, green, blue);
+      const hue =
+        strength === 0
+          ? 0
+          : light === red
+            ? ((green - blue) / strength + 6) % 6
+            : light === green
+              ? 2 + (blue - red) / strength
+              : 4 + (red - green) / strength;
+      return { hue, light, strength };
+    });
+  };
+
+  test("runs through all hues between two, one after the other", () => {
+    const row = rowOf("rainbow_halo of red and cyan");
+    // Red is 0 and cyan is 3, and each side goes halfway.
+    for (let x = 1; x < row.length; x++) {
+      const step = row[x]!.hue - row[x - 1]!.hue;
+      expect(step).toBeGreaterThan(-0.05);
+      expect(step).toBeLessThan(0.2);
+    }
+    expect(row[0]!.hue).toBeCloseTo(0, 1);
+    expect(row[149]!.hue).toBeGreaterThan(1.3);
+    expect(row.at(-1)!.hue).toBeCloseTo(3, 1);
+  });
+
+  test("runs around more often with more turns", () => {
+    const reds = (name: string) => {
+      const row = rowOf(name).map(({ hue }) => hue < 0.5 || hue > 5.5);
+      return row.filter((red, x) => red && !row[x - 1]).length;
+    };
+    expect(reds("rainbow_halo of red and cyan")).toBe(1);
+    expect(reds("rainbow_halo of red and cyan, more turns")).toBe(3);
+  });
+
+  test("keeps how light the picture is, and its edges", () => {
+    const before = rowOf("grey and blue");
+    rowOf("rainbow_halo of grey and blue").forEach(({ light, strength }, x) => {
+      expect(Math.abs(light - before[x]!.light)).toBeLessThanOrEqual(ROUNDING);
+      expect(
+        Math.abs(strength - before[x]!.strength),
+      ).toBeLessThanOrEqual(ROUNDING);
+    });
+  });
+
+  test("gives greys a halo when it glows, and only beside another colour", () => {
+    const row = rowOf("rainbow_halo of grey and blue, glowing");
+    expect(row[145]!.strength).toBeGreaterThan(100);
+    expect(row[145]!.light).toBeGreaterThan(150);
+    expect(row[50]!.strength).toBeLessThanOrEqual(ROUNDING);
+  });
+
+  test("adds no light when it glows", () => {
+    addsNoLight("rainbow_halo-stars");
+    addsNoLight("rainbow_halo of grey and blue, glowing");
+  });
+
+  test("changes nothing without turns, or without a radius", () => {
+    expect(
+      differing(original, draw("rainbow_halo without turns"), ROUNDING),
+    ).toBe(0);
+    expect(
+      differing(
+        draw("red and cyan"),
+        draw("rainbow_halo without a radius"),
+        ROUNDING,
+      ),
+    ).toBe(0);
+  });
+
+  test("is back at the start when it is shifted all the way", () => {
+    const start = draw("rainbow_halo");
+    expect(
+      differing(start, draw("rainbow_halo shifted all the way"), ROUNDING),
+    ).toBeLessThanOrEqual(PIXEL_TOLERANCE);
+    expect(
+      differing(start, draw("rainbow_halo shifted halfway"), ROUNDING),
+    ).toBeGreaterThan(1000);
+  });
+
+  test("shows on the screen as it is exported, with few arms that twist", () => {
+    const { picture, screen } = drawings["rainbow_halo-stars"]!;
+    const onBlack = picture.pixels.map((value, i) =>
+      i % 4 === 3 ? 255 : value,
+    );
+    expect(
+      differing({ ...picture, pixels: onBlack }, screen, COLOUR_TOLERANCE),
+    ).toBeLessThanOrEqual(PIXEL_TOLERANCE);
+  });
+});
+
 describe("masks", () => {
   for (const type of ["mask_from", "mask_to"]) {
     test(`${type} is in place when its file is opened`, () => {

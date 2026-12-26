@@ -28,7 +28,8 @@ export type ShaderType =
   | "primary_dithering"
   | "outer_stroke"
   | "bichromatic_split"
-  | "halftone";
+  | "halftone"
+  | "rainbow_halo";
 export type ModulatorType = "lfo" | "random" | "ring" | "compressor";
 
 export const AVAILABLE_LAYERS: LayerType[] = ["background", "video", "camera"];
@@ -62,6 +63,7 @@ export const AVAILABLE_SHADERS: ShaderType[] = [
   "outer_stroke",
   "bichromatic_split",
   "halftone",
+  "rainbow_halo",
 ];
 export const AVAILABLE_MODULATORS: ModulatorType[] = [
   "lfo",
@@ -95,6 +97,7 @@ export const CATEGORIZED_SHADERS: Record<string, ShaderType[]> = {
     "primary_dithering",
     "outer_stroke",
     "halftone",
+    "rainbow_halo",
   ],
   keying: ["chroma", "luma_key", "mask_to", "mask_from"],
 };

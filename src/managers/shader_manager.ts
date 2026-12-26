@@ -114,6 +114,10 @@ import {
   HalftoneShader,
   type HalftoneShaderState,
 } from "../layers/shaders/halftone/halftone_shader.js";
+import {
+  RainbowHaloShader,
+  type RainbowHaloShaderState,
+} from "../layers/shaders/rainbow_halo/rainbow_halo_shader.js";
 
 export const subscribeToShaderUpdates = (sceneStateId: string) => {
   DataStore.getInstance().setStore(
@@ -349,6 +353,13 @@ export const subscribeToShaderUpdates = (sceneStateId: string) => {
               shaderInstance = new HalftoneShader(
                 sceneStateId,
                 shader as HalftoneShaderState,
+                sceneStateId + ".shaders",
+              );
+              break;
+            case "rainbow_halo":
+              shaderInstance = new RainbowHaloShader(
+                sceneStateId,
+                shader as RainbowHaloShaderState,
                 sceneStateId + ".shaders",
               );
               break;

@@ -44,6 +44,7 @@ export type { PrimaryDitheringShaderState } from "./layers/shaders/primary_dithe
 export type { OuterStrokeShaderState } from "./layers/shaders/outer_stroke/outer_stroke_shader.js";
 export type { BichromaticSplitShaderState } from "./layers/shaders/bichromatic_split/bichromatic_split_shader.js";
 export type { HalftoneShaderState } from "./layers/shaders/halftone/halftone_shader.js";
+export type { RainbowHaloShaderState } from "./layers/shaders/rainbow_halo/rainbow_halo_shader.js";
 export { PixelateShader } from "./layers/shaders/pixelate/pixelate_shader.js";
 export { AdjustmentShader } from "./layers/shaders/adjustment/adjustment_shader.js";
 export { BlurShader } from "./layers/shaders/blur/blur_shader.js";
@@ -73,6 +74,7 @@ export { PrimaryDitheringShader } from "./layers/shaders/primary_dithering/prima
 export { OuterStrokeShader } from "./layers/shaders/outer_stroke/outer_stroke_shader.js";
 export { BichromaticSplitShader } from "./layers/shaders/bichromatic_split/bichromatic_split_shader.js";
 export { HalftoneShader } from "./layers/shaders/halftone/halftone_shader.js";
+export { RainbowHaloShader } from "./layers/shaders/rainbow_halo/rainbow_halo_shader.js";
 export type { ModulatorState } from "./modulators/imodulator.js";
 export type { LfoModulatorState } from "./modulators/lfo_modulator.js";
 export type { RingModulatorState } from "./modulators/ring_modulator.js";

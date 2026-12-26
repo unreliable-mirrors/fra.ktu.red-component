@@ -108,6 +108,10 @@ import {
   HalftoneShader,
   type HalftoneShaderState,
 } from "../shaders/halftone/halftone_shader.js";
+import {
+  RainbowHaloShader,
+  type RainbowHaloShaderState,
+} from "../shaders/rainbow_halo/rainbow_halo_shader.js";
 
 export type DisplayLayerState = LayerState & {
   shaders: ShaderLayerState[];
@@ -360,6 +364,13 @@ export abstract class DisplayLayer extends BaseLayer {
             layer = new HalftoneShader(
               this.sceneStateId,
               shader as HalftoneShaderState,
+              this.sceneStateId + ".layers.!" + this._state.id + ".shaders",
+            );
+            break;
+          case "rainbow_halo":
+            layer = new RainbowHaloShader(
+              this.sceneStateId,
+              shader as RainbowHaloShaderState,
               this.sceneStateId + ".layers.!" + this._state.id + ".shaders",
             );
             break;

@@ -108,6 +108,14 @@ export const REFERENCE_SCENES: Record<string, SceneRequest> = {
     color: "#ff0fc3",
     transparent: true,
   }),
+  "rainbow_halo-stars": sceneOf("rainbow_halo", {
+    radius: 60,
+    turns: 3,
+    shift: 0.4,
+    arms: 5,
+    twist: 90,
+    glow: 1,
+  }),
 };
 
 /** Settings that make a shader treat colours in another way than its default values do. */
@@ -142,6 +150,15 @@ export const OTHER_VALUES: Record<string, [type: string, fields: object]> = {
   "hsb_blur, mostly the lightness": [
     "hsb_blur",
     { hueRadius: 1, saturationRadius: 1, lightnessRadius: 20 },
+  ],
+  "rainbow_halo, as it was in hsb_blur": [
+    "rainbow_halo",
+    { turns: 1, arms: 64, glow: 0 },
+  ],
+  // With more glow, the few shades of a half transparent grey get different hues.
+  "rainbow_halo, few arms that twist": [
+    "rainbow_halo",
+    { radius: 60, shift: 0.4, arms: 3, twist: 90, glow: 0.3 },
   ],
 };
 
@@ -221,6 +238,7 @@ export const KEEP_ONE_COLOUR: Record<string, object> = {
   hnoise: { noiseSize: 40, lineThickness: 4, strength: 1 },
   hsb_blur: { hueRadius: 10, saturationRadius: 10, lightnessRadius: 10 },
   pixelate: { pixelSize: 37 },
+  rainbow_halo: { radius: 60, turns: 5, shift: 0.5, arms: 7, twist: 90, glow: 1 },
   scramble: { range: 30 },
 };
 
@@ -282,6 +300,10 @@ const halftone = (
   fields: object = {},
 ): SceneRequest => ({
   layers: [{ picture, ...layer, shaders: [{ type: "halftone", ...fields }] }],
+});
+
+const rainbowHalo = (picture: string, fields: object): SceneRequest => ({
+  layers: [{ picture, shaders: [{ type: "rainbow_halo", ...fields }] }],
 });
 
 /** The upper one covers the middle of the lower one. */
@@ -469,6 +491,24 @@ export const CHECK_SCENES: Record<string, SceneRequest> = {
   "hsb_blur of red and cyan": hsbBlur(RED_AND_CYAN, 20),
   "hsb_blur of grey and blue": hsbBlur(GREY_AND_BLUE, 20),
   "hsb_blur of nothing around": hsbBlur(TEST_PICTURE, 0),
+  "red and cyan": { layers: [{ picture: RED_AND_CYAN }] },
+  "grey and blue": { layers: [{ picture: GREY_AND_BLUE }] },
+  "rainbow_halo of red and cyan": rainbowHalo(RED_AND_CYAN, {
+    turns: 1,
+    glow: 0,
+  }),
+  "rainbow_halo of red and cyan, more turns": rainbowHalo(RED_AND_CYAN, {
+    turns: 4,
+    glow: 0,
+  }),
+  "rainbow_halo of grey and blue": rainbowHalo(GREY_AND_BLUE, { glow: 0 }),
+  "rainbow_halo of grey and blue, glowing": rainbowHalo(GREY_AND_BLUE, {
+    glow: 1,
+  }),
+  "rainbow_halo without turns": sceneOf("rainbow_halo", { turns: 0 }),
+  "rainbow_halo without a radius": rainbowHalo(RED_AND_CYAN, { radius: 0 }),
+  "rainbow_halo shifted all the way": sceneOf("rainbow_halo", { shift: 1 }),
+  "rainbow_halo shifted halfway": sceneOf("rainbow_halo", { shift: 0.5 }),
   "halftone of greys": halftone(MASK_PICTURE),
   "halftone of greys, soft": halftone(MASK_PICTURE, {}, { softness: 1 }),
   "halftone of greys, cmyk": halftone(MASK_PICTURE, {}, { mode: "cmyk" }),
