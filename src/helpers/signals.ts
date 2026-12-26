@@ -46,7 +46,6 @@ export const getSignalValue = (
   const signalValue = DataStore.getInstance().getStore(
     "signals." + signal,
   ) as SignalValue;
-  console.log("Getting signal value for", signal, ":", signalValue);
   if (!signalValue) {
     return 0;
   }

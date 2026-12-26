@@ -26,7 +26,6 @@ export class ChromaShader extends ShaderLayer {
 
   constructor(sceneStateId: string, state: ChromaShaderState, owner: string) {
     super(sceneStateId, state, owner);
-    console.trace();
   }
 
   setupUniformValues(): { [key: string]: UniformData } {

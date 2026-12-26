@@ -26,7 +26,6 @@ export class BrightnessPosterizeShader extends ShaderLayer {
     owner: string,
   ) {
     super(sceneStateId, state, owner);
-    console.trace();
   }
 
   setupUniformValues(): { [key: string]: UniformData } {

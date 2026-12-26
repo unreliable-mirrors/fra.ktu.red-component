@@ -24,7 +24,6 @@ export class HLinesShader extends ShaderLayer {
 
   constructor(sceneStateId: string, state: HLinesShaderState, owner: string) {
     super(sceneStateId, state, owner);
-    console.trace();
   }
 
   setupUniformValues(): { [key: string]: UniformData } {

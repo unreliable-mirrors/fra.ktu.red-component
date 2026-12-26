@@ -24,7 +24,6 @@ export class VLinesShader extends ShaderLayer {
 
   constructor(sceneStateId: string, state: VLinesShaderState, owner: string) {
     super(sceneStateId, state, owner);
-    console.trace();
   }
 
   setupUniformValues(): { [key: string]: UniformData } {

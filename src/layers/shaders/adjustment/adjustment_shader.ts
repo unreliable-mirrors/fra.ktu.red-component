@@ -40,7 +40,6 @@ export class AdjustmentShader extends ShaderLayer {
     owner: string,
   ) {
     super(sceneStateId, state, owner);
-    console.trace();
   }
 
   setupUniformValues(): { [key: string]: UniformData } {

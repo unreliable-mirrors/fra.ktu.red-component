@@ -30,7 +30,6 @@ export class CrossesShader extends ShaderLayer {
 
   constructor(sceneStateId: string, state: CrossesShaderState, owner: string) {
     super(sceneStateId, state, owner);
-    console.trace();
   }
 
   setupUniformValues(): { [key: string]: UniformData } {

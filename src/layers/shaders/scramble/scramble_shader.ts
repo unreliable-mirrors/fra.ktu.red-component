@@ -22,7 +22,6 @@ export class ScrambleShader extends ShaderLayer {
 
   constructor(sceneStateId: string, state: ScrambleShaderState, owner: string) {
     super(sceneStateId, state, owner);
-    console.trace();
   }
 
   setupUniformValues(): { [key: string]: UniformData } {
