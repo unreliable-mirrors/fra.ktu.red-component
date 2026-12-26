@@ -1,16 +1,19 @@
 import {
   Filter,
   type FilterSystem,
+  Point,
   type RenderSurface,
   Texture,
   TexturePool,
   type TextureSource,
   type UniformData,
-  UniformGroup,
 } from "pixi.js";
 import { getCount } from "../../../helpers/ids.js";
-import { ShaderLayer, type ShaderLayerState } from "../shader_layer.js";
-import premultiplied from "../premultiplied.frag?raw";
+import {
+  BEFORE_EVERY_FRAGMENT,
+  ShaderLayer,
+  type ShaderLayerState,
+} from "../shader_layer.js";
 import hue from "./hue.frag?raw";
 import huesFragment from "./hues_shader.frag?raw";
 import huesVertex from "./hues_shader.vert?raw";
@@ -41,7 +44,6 @@ export class RainbowHaloShader extends ShaderLayer {
   declare _state: RainbowHaloShaderState;
   fragment: string = hue + fragment;
   private hues!: Filter;
-  private huesUniforms!: UniformGroup;
 
   static getDefaultState(sceneStateId: string): RainbowHaloShaderState {
     return {
@@ -59,12 +61,13 @@ export class RainbowHaloShader extends ShaderLayer {
 
   buildShader(): void {
     super.buildShader();
-    this.huesUniforms = new UniformGroup({ uBlock: { value: 1, type: "f32" } });
     this.hues = Filter.from({
-      gl: { vertex: huesVertex, fragment: premultiplied + hue + huesFragment },
-      resources: { uniforms: this.huesUniforms },
+      gl: {
+        vertex: huesVertex,
+        fragment: BEFORE_EVERY_FRAGMENT + hue + huesFragment,
+      },
+      resources: { uniforms: this.uniforms },
     });
-    this.shader.apply = (...args) => this.draw(...args);
   }
 
   getExtraTextures(): { [key: string]: TextureSource } {
@@ -74,6 +77,7 @@ export class RainbowHaloShader extends ShaderLayer {
   setupUniformValues(): { [key: string]: UniformData } {
     return {
       uBlock: { value: 1, type: "f32" },
+      uFirstBlock: { value: new Point(), type: "vec2<f32>" },
       uHuesScale: { value: [1, 1], type: "vec2<f32>" },
       uRadius: { value: this.getRadius(), type: "f32" },
       uTurns: { value: this.getFieldValue("turns"), type: "f32" },
@@ -112,7 +116,7 @@ export class RainbowHaloShader extends ShaderLayer {
    * First the hues of the picture, in blocks, then the halo from them. That way a picture as large as a screen takes
    * milliseconds, and wide rings are smooth too.
    */
-  private draw(
+  protected draw(
     filterManager: FilterSystem,
     input: Texture,
     output: RenderSurface,
@@ -121,11 +125,12 @@ export class RainbowHaloShader extends ShaderLayer {
     const { width, height } = input.frame;
     const block = Math.round(this.getRadius() / BLOCKS_IN_RADIUS);
     const largest = Math.min(MOST_IN_BLOCK, width, height);
-    this.uniforms.uniforms.uBlock = this.huesUniforms.uniforms.uBlock =
-      Math.max(1, Math.min(block, Math.floor(largest)));
+    const uniforms = this.uniforms.uniforms;
+    uniforms.uBlock = Math.max(1, Math.min(block, Math.floor(largest)));
+    this.placeBlocks(input);
 
     const hues = TexturePool.getSameSizeTexture(input);
-    this.uniforms.uniforms.uHuesScale = [
+    uniforms.uHuesScale = [
       input.source.pixelWidth / hues.source.pixelWidth,
       input.source.pixelHeight / hues.source.pixelHeight,
     ];
@@ -134,6 +139,22 @@ export class RainbowHaloShader extends ShaderLayer {
     filterManager.applyFilter(this.shader, input, output, clearMode);
     this.shader.resources.uHues = Texture.EMPTY.source;
     TexturePool.returnTexture(hues);
+  }
+
+  /** The blocks begin at the corner of the layer or the scene too, also where that is outside the picture. */
+  private placeBlocks(input: Texture): void {
+    const { uBlock, uFirstBlock, uOrigin, uArea } = this.uniforms.uniforms as {
+      uBlock: number;
+      uFirstBlock: Point;
+      uOrigin: Point;
+      uArea: Float32Array;
+    };
+    const firstFrom = (origin: number, area: number) =>
+      origin + Math.floor((area - origin) / uBlock) * uBlock;
+    uFirstBlock.set(
+      firstFrom(uOrigin.x, Math.floor(uArea[0]! * input.source.width)),
+      firstFrom(uOrigin.y, Math.floor(uArea[1]! * input.source.height)),
+    );
   }
 
   unbind(): void {

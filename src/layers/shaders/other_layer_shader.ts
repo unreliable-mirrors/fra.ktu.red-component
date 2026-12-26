@@ -18,14 +18,9 @@ export abstract class OtherLayerShader extends ShaderLayer {
   /** The uniform that turns a place in the shader's own picture into one in the other layer's. */
   abstract matrixUniform: string;
 
-  buildShader(): void {
-    super.buildShader();
-    const filter = this.shader;
-    // Only while it is drawn are the size of what it is drawn on, and the places of all layers, known and up to date.
-    filter.apply = (filterManager, input, output, clearMode) => {
-      this.placeOtherLayer(filterManager);
-      filterManager.applyFilter(filter, input, output, clearMode);
-    };
+  protected place(filterManager: FilterSystem, input: Texture): void {
+    super.place(filterManager, input);
+    this.placeOtherLayer(filterManager);
   }
 
   setupUniformValues(): { [key: string]: UniformData } {

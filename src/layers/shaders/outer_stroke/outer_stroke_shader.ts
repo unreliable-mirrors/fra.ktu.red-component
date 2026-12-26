@@ -1,7 +1,6 @@
 import { type Application, Bounds, Color, type UniformData } from "pixi.js";
 import { getCount } from "../../../helpers/ids.js";
 import { DataStore } from "../../../ktu/ui/core/data_store.js";
-import type { DisplayLayer } from "../../display/display_layer.js";
 import { ShaderLayer, type ShaderLayerState } from "../shader_layer.js";
 import fragment from "./outer_stroke_shader.frag?raw";
 
@@ -82,24 +81,16 @@ export class OuterStrokeShader extends ShaderLayer {
 
   /**
    * How far around the picture is drawn too, as the stroke goes beyond the edges of a picture that reaches up to them.
-   * What covers the whole scene needs none, and with it the shaders before this one would see an edge there.
+   * What covers the whole scene needs none, as nobody sees a stroke there.
    */
   private getRoom(): number {
     if (!this._state.visible) {
       return 0;
     }
-    const { stage, canvas } = DataStore.getInstance().getStore(
+    const { canvas } = DataStore.getInstance().getStore(
       "application",
     ) as Application;
-    const drawn =
-      this.owner === this.sceneStateId + ".shaders"
-        ? stage
-        : (
-            DataStore.getInstance().getStore(
-              "instances." + this.owner.slice(0, -".shaders".length),
-            ) as DisplayLayer
-          ).mainSprite;
-    const { minX, minY, maxX, maxY } = drawn.getFastGlobalBounds(
+    const { minX, minY, maxX, maxY } = this.getDrawn().getFastGlobalBounds(
       true,
       this.bounds,
     );

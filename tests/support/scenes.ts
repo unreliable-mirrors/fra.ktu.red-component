@@ -242,6 +242,99 @@ export const KEEP_ONE_COLOUR: Record<string, object> = {
   scramble: { range: 30 },
 };
 
+/** Grids and noise. Their cells fit the size of a layer at half size. */
+export const GRIDS: Record<string, object> = {
+  bayer_dithering: { pixelSize: 10 },
+  crosses: { gridSize: 10, crossSize: 8, lineThickness: 2 },
+  halftone: {},
+  hlines: { distance: 10, thickness: 3 },
+  hnoise: { noiseSize: 20, lineThickness: 5, strength: 0.5 },
+  pixelate: { pixelSize: 10 },
+  primary_dithering: { pixelSize: 10 },
+  scramble: {},
+  vlines: { distance: 10, thickness: 3 },
+};
+
+/** Draws no stroke, but gets room for one around what it is on. */
+const ROOM: ShaderRequest = {
+  type: "outer_stroke",
+  thickness: 21,
+  alphaThreshold: 0,
+};
+
+/** On a small layer, or on the whole scene with that layer in it: with room for a stroke, and without. */
+const withRoom = (type: string): Record<string, SceneRequest> => {
+  const fields = { ...KEEP_ONE_COLOUR[type], ...GRIDS[type] };
+  const { layers, shaders } = sceneOf(type, fields);
+  const small = layers.map((layer, i) =>
+    i === 0 ? { ...layer, scale: 0.5 } : layer,
+  );
+  const both = [...shaders!, ROOM];
+  return {
+    [`${type}, small, on the layer`]: onLayer({ layers: small, shaders }),
+    [`${type}, small, on the layer, then room`]: onLayer({
+      layers: small,
+      shaders: both,
+    }),
+    [`${type}, small, on the scene`]: { layers: small, shaders },
+    [`${type}, small, on the scene, then room`]: {
+      layers: small,
+      shaders: both,
+    },
+  };
+};
+
+/** On a layer whose upper left part is 40 pixels outside, and on one that is whole. */
+const movedGrids = (type: string): Record<string, SceneRequest> => {
+  const shaders = [{ type, ...GRIDS[type] }];
+  const colours = { picture: COLOURS, scale: 0.5 };
+  return {
+    [`${type}, whole`]: { layers: [{ ...colours, shaders }] },
+    [`${type}, after room`]: {
+      layers: [{ ...colours, shaders: [ROOM, ...shaders] }],
+    },
+    // Half its size is 75 and 50 pixels.
+    [`${type}, half outside`]: {
+      layers: [{ ...colours, panX: 35 / 300, panY: 10 / 200, shaders }],
+    },
+    [`${type} on the scene, small layer`]: {
+      layers: [{ picture: FLAT_PICTURE, scale: 0.5 }],
+      shaders,
+    },
+    [`${type} on the scene, large layer`]: {
+      layers: [{ picture: FLAT_PICTURE }],
+      shaders,
+    },
+  };
+};
+
+/** What draws lines, after blocks of 4 pixels. Each line is as thick as a block. */
+export const LINES: Record<string, object> = {
+  hlines: { distance: 8, thickness: 4 },
+  vlines: { distance: 8, thickness: 4 },
+  crosses: { gridSize: 16, crossSize: 12, lineThickness: 4 },
+};
+const BLOCKS = ["bayer_dithering", "primary_dithering", "pixelate"];
+const linesOnBlocks = Object.fromEntries(
+  Object.entries(LINES).flatMap(([type, fields]) =>
+    BLOCKS.map((blocks): [string, SceneRequest] => [
+      `${type} on ${blocks}`,
+      {
+        layers: [
+          {
+            picture: MASK_PICTURE,
+            scale: 0.8,
+            shaders: [
+              { type: blocks, pixelSize: 4 },
+              { type, ...fields },
+            ],
+          },
+        ],
+      },
+    ]),
+  ),
+);
+
 /** A stroke of 12 pixels around what is from `left` to `right` and from `top` to `bottom`. */
 const stroke = (picture: string, layer: object): SceneRequest => ({
   layers: [{ picture, ...layer }],
@@ -472,6 +565,16 @@ export const CHECK_SCENES: Record<string, SceneRequest> = {
       ];
     }),
   ),
+  ...Object.assign({}, ...AVAILABLE_SHADERS.map(withRoom)),
+  ...Object.assign({}, ...Object.keys(GRIDS).map(movedGrids)),
+  ...linesOnBlocks,
+  "hlines of 8 and 4": small("hlines", LINES.hlines!),
+  "vlines of 8 and 4": small("vlines", LINES.vlines!),
+  "crosses that touch each other": small("crosses", {
+    gridSize: 8,
+    crossSize: 8,
+    lineThickness: 4,
+  }),
   "bayer_dithering of one colour": small("bayer_dithering", { pixelSize: 37 }),
   "primary_dithering of one colour": small("primary_dithering", {
     pixelSize: 37,

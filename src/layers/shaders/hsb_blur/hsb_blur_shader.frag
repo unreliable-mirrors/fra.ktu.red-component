@@ -2,8 +2,6 @@ precision highp float;
 in vec2 vTextureCoord;
 
 uniform sampler2D uTexture;
-uniform vec4 uInputSize;
-uniform vec4 uInputClamp;
 uniform float uHueRadius;
 uniform float uSaturationRadius;
 uniform float uLightnessRadius;
@@ -34,7 +32,7 @@ vec3 hsv2rgb(vec3 c) {
 
 /** Beyond an edge the picture goes on as it is at that edge, so that no edge fades. */
 vec4 pictureAt(vec2 coord) {
-    return texture(uTexture, clamp(coord, uInputClamp.xy, uInputClamp.zw));
+    return texture(uTexture, insideArea(coord));
 }
 
 /**

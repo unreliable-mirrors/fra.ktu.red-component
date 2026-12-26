@@ -13,7 +13,9 @@ import {
 } from "./support/picture.ts";
 import {
   CHECK_SCENES,
+  GRIDS,
   KEEP_ONE_COLOUR,
+  LINES,
   LUMA_KEYS,
   OTHER_VALUES,
   REFERENCE_SCENES,
@@ -788,6 +790,135 @@ describe("layers smaller than the scene", () => {
       }).toEqual({ left: 12, right: 12, top: 12, bottom: 12 });
     });
   }
+});
+
+describe("an Outer Stroke in the same list changes nothing about the others", () => {
+  for (const type of AVAILABLE_SHADERS) {
+    // The noise of Montecarlo depends on the size of the texture: unreliable-mirrors/fra.ktu.red.2#68.
+    const run = type === "montecarlo" ? test.failing : test;
+    for (const on of ["layer", "scene"]) {
+      run(`${type} on the ${on}`, () => {
+        const name = `${type}, small, on the ${on}`;
+        expect(
+          differing(draw(name), draw(`${name}, then room`), COLOUR_TOLERANCE),
+        ).toBeLessThanOrEqual(PIXEL_TOLERANCE);
+      });
+    }
+  }
+});
+
+describe("a grid stays in place", () => {
+  /** Of a layer at half size in the middle, without what is so near an edge that it reads what is beyond it. */
+  const INSIDE: [number, number, number, number] = [95, 70, 205, 130];
+
+  /** The pixels of `b` that are `x` to the right and `y` below those of `a`, within a part of `a`. */
+  const differingWithin = (
+    a: Picture,
+    b: Picture,
+    [left, top, right, bottom]: [number, number, number, number],
+    x = 0,
+    y = 0,
+  ): number => {
+    let count = 0;
+    for (let row = top; row < bottom; row++) {
+      for (let column = left; column < right; column++) {
+        const i = (row * a.width + column) * 4;
+        const j = ((row + y) * b.width + column + x) * 4;
+        count += Number(
+          [0, 1, 2, 3].some(
+            (channel) =>
+              Math.abs(a.pixels[i + channel]! - b.pixels[j + channel]!) >
+              ROUNDING,
+          ),
+        );
+      }
+    }
+    return count;
+  };
+
+  for (const type in GRIDS) {
+    test(`on a layer, also when part of it is outside: ${type}`, () => {
+      // The whole one is from 75 to 225, and from 50 to 150. The other one is 115 to the left and 90 above, and what is
+      // read around a pixel can't come from outside.
+      const count = differingWithin(
+        draw(`${type}, whole`),
+        draw(`${type}, half outside`),
+        [135, 110, 225, 150],
+        -115,
+        -90,
+      );
+      expect(count).toBe(0);
+    });
+
+    test(`on the scene, whatever layers it has: ${type}`, () => {
+      const count = differingWithin(
+        draw(`${type} on the scene, small layer`),
+        draw(`${type} on the scene, large layer`),
+        INSIDE,
+      );
+      expect(count).toBe(0);
+    });
+
+    test(`after an Outer Stroke: ${type}`, () => {
+      const count = differingWithin(
+        draw(`${type}, whole`),
+        draw(`${type}, after room`),
+        INSIDE,
+      );
+      expect(count).toBe(0);
+    });
+  }
+});
+
+describe("lines and blocks line up", () => {
+  for (const type in LINES) {
+    for (const blocks of ["bayer_dithering", "primary_dithering", "pixelate"]) {
+      test(`${type} cuts no block of ${blocks}`, () => {
+        const { width, pixels } = draw(`${type} on ${blocks}`);
+        // The layer is from 30 to 270, and from 20 to 180.
+        let cut = 0;
+        for (let y = 20; y < 180; y++) {
+          for (let x = 30; x < 270; x++) {
+            const i = (y * width + x) * 4;
+            const first =
+              ((y - (y % 4)) * width + x - ((x - 30) % 4)) * 4;
+            cut += Number(
+              [0, 1, 2, 3].some(
+                (channel) => pixels[i + channel] !== pixels[first + channel],
+              ),
+            );
+          }
+        }
+        expect(cut).toBe(0);
+      });
+    }
+  }
+
+  test("a line begins where the layer does", () => {
+    for (const [name, length, start] of [
+      ["hlines", 100, 50],
+      ["vlines", 150, 75],
+    ] as const) {
+      const drawn = draw(`${name} of 8 and 4`);
+      const seen = Array.from(
+        { length },
+        (_, i) =>
+          (name === "hlines"
+            ? alphaAt(drawn, 150, start + i)
+            : alphaAt(drawn, start + i, 100)) > 0,
+      );
+      expect(seen).toEqual(seen.map((_, i) => i % 8 < 4));
+    }
+  });
+
+  test("crosses that touch each other are the lines of HLines and VLines", () => {
+    const [across, down] = [draw("hlines of 8 and 4"), draw("vlines of 8 and 4")];
+    const both = {
+      ...across,
+      pixels: across.pixels.map((value, i) => Math.max(value, down.pixels[i]!)),
+    };
+    expect(differing(both, draw("crosses that touch each other"), 0)).toBe(0);
+  });
 });
 
 test("Outer Stroke gives a picture that covers the scene no edge to blur", () => {

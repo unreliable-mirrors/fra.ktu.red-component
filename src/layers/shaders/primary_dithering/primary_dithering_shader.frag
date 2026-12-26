@@ -2,8 +2,6 @@ precision highp float;
 in vec2 vTextureCoord;
 
 uniform sampler2D uTexture;
-uniform vec4 uInputSize;
-uniform vec4 uInputClamp;
 
 uniform float uMatrixSize;
 uniform float uPixelSize;
@@ -34,23 +32,6 @@ float bayer8(vec2 a)
 float bayer16(vec2 a)
 {
     return bayer8(0.5 * a) * 0.25 + bayer2(a);
-}
-
-vec2 mapCoord( vec2 coord )
-{
-    coord *= uInputSize.xy;
-    coord += uInputSize.zw;
-
-    return coord;
-}
-
-vec2 unmapCoord( vec2 coord )
-{
-    coord -= uInputSize.zw;
-    coord /= uInputSize.xy;
-
-    // What is around the picture in its texture isn't part of it.
-    return clamp(coord, uInputClamp.xy, uInputClamp.zw);
 }
 
 vec3 primaryProportions(vec3 residual)
@@ -97,10 +78,10 @@ void main(){
 
     float pixelSize = max(uPixelSize, 1.0);
 
-    vec2 pixelCoord = mapCoord(vTextureCoord);
+    vec2 pixelCoord = pixelAt(vTextureCoord);
     vec2 blockCoord = (floor(pixelCoord / vec2(pixelSize)) * vec2(pixelSize)) + (pixelSize / 2.0);
 
-    vec4 tex = texture(uTexture, unmapCoord(blockCoord));
+    vec4 tex = texture(uTexture, coordOf(blockCoord));
 
     vec2 blockIndex = floor(pixelCoord / vec2(pixelSize));
 

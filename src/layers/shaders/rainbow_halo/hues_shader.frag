@@ -1,8 +1,6 @@
 in vec2 vTextureCoord;
 
 uniform sampler2D uTexture;
-uniform vec4 uInputPixel;
-uniform vec4 uInputClamp;
 uniform float uBlock;
 
 const float MOST_IN_BLOCK = 16.0;
@@ -25,8 +23,8 @@ void main(){
             if (y >= uBlock) {
                 break;
             }
-            vec2 place = vTextureCoord + (vec2(x, y) + 0.5 - 0.5 * uBlock) * uInputPixel.zw;
-            vec4 tex = texture(uTexture, clamp(place, uInputClamp.xy, uInputClamp.zw));
+            vec2 place = vTextureCoord + (vec2(x, y) + 0.5 - 0.5 * uBlock) * uInputSize.zw;
+            vec4 tex = texture(uTexture, insideArea(place));
             sum += vec2(hueOf(ownColour(tex)), 1.0) * tex.a;
         }
     }

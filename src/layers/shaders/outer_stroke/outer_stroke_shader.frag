@@ -3,7 +3,6 @@ in vec2 vTextureCoord;
 
 uniform sampler2D uTexture;
 uniform vec4 uDryWet;
-uniform vec4 uInputSize;
 uniform vec4 uInputClamp;
 
 uniform vec4 uStrokeColor;

@@ -2,8 +2,6 @@ precision highp float;
 in vec2 vTextureCoord;
 
 uniform sampler2D uTexture;
-uniform vec4 uInputSize;
-uniform vec4 uInputClamp;
 uniform float uRadius;
 uniform int uIgnoreAlpha;
 uniform vec4 uDryWet;
@@ -24,7 +22,7 @@ void main() {
         for (float i = qualityStep; i < 1.001; i += qualityStep) {
             vec2 blurCoord = vTextureCoord + vec2(cos(d), sin(d)) * radius * i;
             // Beyond an edge the picture goes on as it is at that edge, so that no edge fades.
-            vec4 sampleTex = texture(uTexture, clamp(blurCoord, uInputClamp.xy, uInputClamp.zw));
+            vec4 sampleTex = texture(uTexture, insideArea(blurCoord));
 
             color.rgb += sampleTex.rgb;
             color.a += uIgnoreAlpha == 1 ? 1.0 : sampleTex.a;

@@ -2,8 +2,6 @@ precision highp float;
 in vec2 vTextureCoord;
 
 uniform sampler2D uTexture;
-uniform vec4 uInputSize;
-uniform vec4 uInputClamp;
 
 uniform float uGridSize;
 uniform float uCrossSize;
@@ -12,26 +10,14 @@ uniform float uVariableCrossSize;
 uniform int uNot;
 uniform vec4 uDryWet;
 
-vec2 mapCoord( vec2 coord )
+/**
+ * The middle of the nearest cross. The lines of the crosses begin where a cell does, as those of HLines and VLines, so
+ * they cover whole blocks of the ditherings and Pixelate. The ends of a cross reach into the cells beside it.
+ */
+vec2 middleOfCross(vec2 pixel)
 {
-    coord *= uInputSize.xy;
-    coord += uInputSize.zw;
-
-    return coord;
-}
-
-vec2 unmapCoord( vec2 coord )
-{
-    coord -= uInputSize.zw;
-    coord /= uInputSize.xy;
-
-    // What is around the picture in its texture isn't part of it.
-    return clamp(coord, uInputClamp.xy, uInputClamp.zw);
-}
-
-vec2 pixelate(vec2 coord, float uGridSize)
-{
-	return (floor( coord / vec2(uGridSize,uGridSize) ) * vec2(uGridSize,uGridSize)) + (uGridSize / 2.0);
+    float middle = uLineThickness / 2.0;
+    return floor((pixel - middle) / uGridSize + 0.5) * uGridSize + middle;
 }
 
 vec3 rgb2hsv(vec3 c)
@@ -55,9 +41,9 @@ vec3 hsv2rgb(vec3 c)
 void main(){
     vec4 oTex = texture(uTexture, vTextureCoord);
     
-    vec2 pixelCoord = mapCoord(vTextureCoord);
-    vec2 newCoords = pixelate(pixelCoord, uGridSize);
-    vec4 ntex = texture(uTexture, unmapCoord(newCoords));
+    vec2 pixelCoord = pixelAt(vTextureCoord);
+    vec2 newCoords = middleOfCross(pixelCoord);
+    vec4 ntex = texture(uTexture, coordOf(newCoords));
     
     float crossSize = uCrossSize;
     if(uVariableCrossSize == 1.0){

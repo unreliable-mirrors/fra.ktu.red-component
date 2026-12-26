@@ -2,9 +2,6 @@ precision highp float;
 in vec2 vTextureCoord;
 
 uniform sampler2D uTexture;
-uniform vec4 uInputSize;
-uniform vec4 uInputPixel;
-uniform vec4 uInputClamp;
 
 uniform vec2 uMiddle;
 uniform float uCellSize;
@@ -38,7 +35,7 @@ vec3 colourOfCell(vec2 cell, float size, float angle, vec3 own)
     vec4 sum = vec4(0.0);
     for (int i = 0; i < 4; i++) {
         vec2 place = uMiddle + turn((cell + corner(i) * 0.5 - 0.25) * size, angle);
-        sum += texture(uTexture, clamp(place * uInputSize.zw, uInputClamp.xy, uInputClamp.zw));
+        sum += texture(uTexture, insideArea(place * uInputSize.zw));
     }
     return sum.a > 0.0 ? clamp(sum.rgb / sum.a, 0.0, 1.0) : own;
 }
@@ -109,8 +106,7 @@ void main(){
     vec4 tex = vec4(0.0);
 
     if (oTex.a > 0.0) {
-        // The middle of the pixel, worked out exactly, as vTextureCoord is rounded differently in an export.
-        vec2 pixel = (floor(vTextureCoord * uInputPixel.xy) + 0.5) * uInputPixel.zw * uInputSize.xy;
+        vec2 pixel = middleOfPixel(vTextureCoord);
         vec3 own = clamp(oTex.rgb / oTex.a, 0.0, 1.0);
         float size = max(uCellSize, 1.0);
 

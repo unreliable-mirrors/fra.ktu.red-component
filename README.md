@@ -36,6 +36,16 @@ bun run test:pictures   # writes the reference pictures again
   `test`.
 - The browser is found by itself. To use another, put its path in `TEST_BROWSER`.
 
+### Places in a shader
+
+A shader gets a picture of only the visible part of its layer, with room around it when an Outer Stroke needs that.
+`place.frag`, which is in front of every shader too, has what stays in place all the same:
+
+- `pixelAt(vTextureCoord)` is the pixel counted from the corner of the layer, or of the scene for a shader on the scene.
+  Grids and noise start from it. Cells, blocks and lines begin at 0, so that those of different shaders line up.
+- `coordOf(pixel)` is the way back, for reading the texture there.
+- `insideArea(coord)` is for whatever reads around a pixel: beyond an edge it gives the edge.
+
 ### Colours in a shader
 
 The colours in a texture are multiplied by alpha. `premultiplied.frag` is put in front of every shader, and has what

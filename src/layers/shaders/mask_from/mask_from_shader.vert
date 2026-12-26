@@ -6,11 +6,13 @@ out vec2 vMaskCoord;
 uniform vec4 uInputSize;
 uniform vec4 uOutputFrame;
 uniform vec4 uOutputTexture;
+/** Where the shader draws, as in defaultFilter.vert. */
+uniform vec4 uDrawn;
 uniform mat3 uMaskMatrix;
 
 vec4 filterVertexPosition(  vec2 aPosition )
 {
-    vec2 position = aPosition * uOutputFrame.zw + uOutputFrame.xy;
+    vec2 position = aPosition * uDrawn.zw + uDrawn.xy + uOutputFrame.xy;
        
     position.x = position.x * (2.0 / uOutputTexture.x) - 1.0;
     position.y = position.y * (2.0*uOutputTexture.z / uOutputTexture.y) - uOutputTexture.z;
@@ -20,7 +22,7 @@ vec4 filterVertexPosition(  vec2 aPosition )
 
 vec2 filterTextureCoord(  vec2 aPosition )
 {
-    return aPosition * (uOutputFrame.zw * uInputSize.zw);
+    return (aPosition * uDrawn.zw + uDrawn.xy) * uInputSize.zw;
 }
 
 vec2 getColourCoord( mat3 colourMatrix, vec2 aPosition )

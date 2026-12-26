@@ -2,11 +2,9 @@ in vec2 vTextureCoord;
 
 uniform sampler2D uTexture;
 uniform sampler2D uHues;
-uniform vec4 uInputSize;
-uniform vec4 uInputPixel;
-uniform vec4 uInputClamp;
 
 uniform float uBlock;
+uniform vec2 uFirstBlock;
 uniform vec2 uHuesScale;
 uniform float uRadius;
 uniform float uTurns;
@@ -31,7 +29,7 @@ vec3 hsv2rgb(vec3 c) {
 /** So many pixels away. Beyond an edge the picture goes on as it is at that edge. */
 vec4 pictureAt(vec2 away)
 {
-    return texture(uTexture, clamp(vTextureCoord + away * uInputSize.zw, uInputClamp.xy, uInputClamp.zw));
+    return texture(uTexture, insideArea(vTextureCoord + away * uInputSize.zw));
 }
 
 /**
@@ -58,10 +56,11 @@ vec3 calmColour(vec4 tex)
 /** The average of the hues around a pixel, or its own where there are none. What is transparent has none. */
 float hueAround(float own)
 {
-    // The hues are in blocks, from the upper left corner on. The last one across or down is that whose middle is still
-    // in the picture. Beyond an edge the picture goes on as it is at that edge.
-    vec2 block = uBlock * uInputPixel.zw;
-    vec2 blocks = ceil((uInputClamp.zw + 0.5 * uInputPixel.zw) / block - 0.5);
+    // The hues are in blocks. The last one across or down is that whose middle is still in the picture. Beyond an edge
+    // the picture goes on as it is at that edge.
+    vec2 block = uBlock * uInputSize.zw;
+    vec2 start = uFirstBlock * uInputSize.zw;
+    vec2 blocks = ceil((uArea.zw + 0.5 * uInputSize.zw - start) / block - 0.5);
     vec2 first = 0.5 * block;
     vec2 last = (blocks - 0.5) * block;
 
@@ -79,7 +78,7 @@ float hueAround(float own)
         // The first one points up.
         float angle = 2.0 * PI * arm / uArms - 0.5 * PI + uTwist * away;
         vec2 place = vTextureCoord + vec2(cos(angle), sin(angle)) * away * uRadius * uInputSize.zw;
-        vec4 hues = texture(uHues, clamp(place, first, last) / uBlock * uHuesScale);
+        vec4 hues = texture(uHues, clamp(place - start, first, last) / uBlock * uHuesScale);
         sum += hues.rb + hues.ga / 255.0;
     }
     return sum.y > 0.0 ? sum.x / sum.y : own;

@@ -2,14 +2,12 @@ import {
   type Application,
   Color,
   type FilterSystem,
-  Matrix,
   Point,
-  Sprite,
+  type Texture,
   type UniformData,
 } from "pixi.js";
 import { getCount } from "../../../helpers/ids.js";
 import { DataStore } from "../../../ktu/ui/core/data_store.js";
-import type { DisplayLayer } from "../../display/display_layer.js";
 import { ShaderLayer, type ShaderLayerState } from "../shader_layer.js";
 import fragment from "./halftone_shader.frag?raw";
 
@@ -25,9 +23,6 @@ export type HalftoneShaderState = ShaderLayerState & {
 export class HalftoneShader extends ShaderLayer {
   declare _state: HalftoneShaderState;
   fragment: string = fragment;
-  /** Stands at the scene's upper left corner, to find out where what is drawn begins. */
-  private corner = new Sprite();
-  private cornerMatrix = new Matrix();
 
   static getDefaultState(sceneStateId: string): HalftoneShaderState {
     return {
@@ -40,16 +35,6 @@ export class HalftoneShader extends ShaderLayer {
       mode: "one colour",
       color: "#000000",
       transparent: false,
-    };
-  }
-
-  buildShader(): void {
-    super.buildShader();
-    const filter = this.shader;
-    // Only while it is drawn are the place of what it is drawn on, and that of the layer, known and up to date.
-    filter.apply = (filterManager, input, output, clearMode) => {
-      this.placeGrid(filterManager);
-      filterManager.applyFilter(filter, input, output, clearMode);
     };
   }
 
@@ -89,28 +74,23 @@ export class HalftoneShader extends ShaderLayer {
   }
 
   /** The grid starts at the middle of the layer or the scene, also where part of it is outside the scene. */
-  private placeGrid(filterManager: FilterSystem): void {
-    const { tx, ty } = filterManager.calculateSpriteMatrix(
-      this.cornerMatrix,
-      this.corner,
-    );
+  protected place(filterManager: FilterSystem, input: Texture): void {
+    super.place(filterManager, input);
     const middle = this.uniforms.uniforms.uMiddle as Point;
     this.getMiddle(middle);
-    middle.set(middle.x - tx, middle.y - ty);
+    middle.set(middle.x - this.start.x, middle.y - this.start.y);
   }
 
   /** Puts the middle, as a place in the scene, into `middle`. */
   private getMiddle(middle: Point): void {
-    if (this.owner === this.sceneStateId + ".shaders") {
+    const layer = this.getOwnLayer();
+    if (!layer) {
       const { canvas } = DataStore.getInstance().getStore(
         "application",
       ) as Application;
       middle.set(canvas.width / 2, canvas.height / 2);
       return;
     }
-    const layer = DataStore.getInstance().getStore(
-      "instances." + this.owner.slice(0, -".shaders".length),
-    ) as DisplayLayer;
     const { anchor, texture, worldTransform } = layer.mainSprite;
     middle.set(
       (0.5 - anchor.x) * texture.orig.width,
