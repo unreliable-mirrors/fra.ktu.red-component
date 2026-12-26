@@ -29,8 +29,9 @@ void main(){
     vec4 oTex = texture2D(uTexture, vTextureCoord);
     vec4 texR = texture2D(uTexture, unmapCoord(pixelCoord + vec2(uPixelSize, 0)));
     vec4 texL = texture2D(uTexture, unmapCoord(pixelCoord - vec2(uPixelSize, 0)));
-    vec4 tex = vec4(texL.r, texR.g, texR.b, oTex.a);
+    // Beside an edge there is colour where the picture itself is transparent.
+    vec4 tex = opaqueEnough(vec4(texL.r, texR.g, texR.b, oTex.a));
 
     //DRY/WET
-    gl_FragColor = (1.0-uDryWet)*oTex +uDryWet * tex;
+    gl_FragColor = dryWet(oTex, tex, uDryWet);
 }

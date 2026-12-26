@@ -12,6 +12,7 @@ import { BaseLayer } from "../base_layer.js";
 import type { LayerState } from "../ilayer.js";
 import { DataStore, type DisplayLayerState } from "../../index.js";
 import vertex from "./defaultFilter.vert?raw";
+import premultiplied from "./premultiplied.frag?raw";
 import { getSignal } from "../../helpers/signals.js";
 
 export type ShaderLayerState = LayerState & {
@@ -64,7 +65,7 @@ export abstract class ShaderLayer extends BaseLayer {
     this.shader = Filter.from({
       gl: {
         vertex: this.getVertex(),
-        fragment: this.fragment,
+        fragment: premultiplied + this.fragment,
       },
       resources: { uniforms, ...this.getExtraTextures() },
     });

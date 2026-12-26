@@ -59,7 +59,7 @@ void main(){
     
     float crossSize = uCrossSize;
     if(uVariableCrossSize == 1.0){
-        crossSize = uCrossSize * rgb2hsv(vec3(ntex.r,ntex.g,ntex.b)).z;
+        crossSize = uCrossSize * rgb2hsv(ownColour(ntex)).z;
     }
 
     vec4 tex = vec4(0.0, 0.0, 0.0, 0.0);
@@ -74,5 +74,5 @@ void main(){
     }
     
     //DRY/WET
-    gl_FragColor = (1.0-uDryWet)*oTex +uDryWet * tex;
+    gl_FragColor = dryWet(oTex, tex, uDryWet);
 }

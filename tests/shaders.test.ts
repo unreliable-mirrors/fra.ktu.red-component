@@ -11,7 +11,12 @@ import {
   toPng,
   type Picture,
 } from "./support/picture.ts";
-import { CHECK_SCENES, REFERENCE_SCENES } from "./support/scenes.ts";
+import {
+  CHECK_SCENES,
+  LUMA_KEYS,
+  OTHER_VALUES,
+  REFERENCE_SCENES,
+} from "./support/scenes.ts";
 
 const PICTURES = resolve(import.meta.dir, "pictures");
 const FAILURES = resolve(import.meta.dir, "failures");
@@ -26,27 +31,6 @@ const PIXEL_TOLERANCE = 30;
 const ROUNDING = 2;
 /** The screen is drawn upside down compared to an export, so what depends on exact coordinates can round differently. */
 const SCREEN_TOLERANCE = 600;
-
-/** Bugs, each with a test that fails until it is fixed. Then the test says so, and its line here has to go. */
-const KNOWN_BUGS = new Set([
-  // These take colours as they are, while they come multiplied by alpha. So where a picture is transparent, light is
-  // added to what lies under it. Luma Key's own transparency does the same.
-  "negative keeps transparent transparent",
-  "anaglyph adds no light",
-  "bayer_dithering adds no light",
-  "brightness_posterize adds no light",
-  "luma_key adds no light",
-  "negative adds no light",
-  "posterize adds no light",
-  "primary_dithering adds no light",
-  "recolour adds no light",
-  // Next to the right and bottom edge they take the colours around a pixel, but only its own alpha.
-  "blur adds no light",
-  "hsb_blur adds no light",
-]);
-
-const check = (name: string, run: () => void) =>
-  (KNOWN_BUGS.has(name) ? test.failing : test)(name, run);
 
 const { drawings, cameras, videos, errors } = await drawScenes({
   ...REFERENCE_SCENES,
@@ -119,9 +103,6 @@ const REACH: Record<string, number> = {
   hsb_blur: 5,
   outer_stroke: 3,
   pixelate: 10,
-  // It moves nothing, but colours some pixels right beside an edge, whose alpha is not quite 0. That is for the bug
-  // of "adds no light".
-  recolour: 1,
   scramble: 5,
 };
 
@@ -146,12 +127,35 @@ const transparentPixels = (picture: Picture, reach: number): number[] => {
   return found;
 };
 
+/** Colours are multiplied by alpha, so one that is more than it adds light to what lies below. */
+const addsNoLight = (name: string) => {
+  const { pixels } = draw(name);
+  const tooLight = pixels.filter(
+    (value, i) => i % 4 !== 3 && value > pixels[i | 3]!,
+  );
+  expect(tooLight.length).toBe(0);
+};
+
+/** The colours of a half transparent picture are rounded more, so a few land on the other side of a threshold. */
+const HALF_TRANSPARENT_TOLERANCE = 1200;
+
+const looksTheSameHalfTransparent = (name: string) => {
+  const whole = draw(`${name}, colours`);
+  const half = {
+    ...whole,
+    pixels: whole.pixels.map((value) => Math.round((value * 128) / 255)),
+  };
+  expect(
+    differing(half, draw(`${name}, half transparent colours`), 2 * ROUNDING),
+  ).toBeLessThanOrEqual(HALF_TRANSPARENT_TOLERANCE);
+};
+
 describe("every shader", () => {
   for (const type of AVAILABLE_SHADERS) {
     // What Mask To is on is only a mask: its colours don't show.
     const own = type === "mask_to" ? draw("mask picture") : original;
 
-    check(
+    test(
       `${type} changes ${CHANGES_NOTHING.includes(type) ? "nothing by default" : "the picture"}`,
       () => {
         const count = differing(own, draw(type), COLOUR_TOLERANCE);
@@ -163,11 +167,20 @@ describe("every shader", () => {
       },
     );
 
-    check(`${type} at dry/wet 0 gives the original back`, () => {
-      expect(differing(own, draw(`${type} off`), ROUNDING)).toBe(0);
+    test(`${type} at dry/wet 0 gives the original back`, () => {
+      expect(differing(own, draw(`${type} off`), 0)).toBe(0);
     });
 
-    check(`${type} keeps transparent transparent`, () => {
+    test(`${type} at dry/wet 0.5 is halfway`, () => {
+      const all = draw(type).pixels;
+      const halfway = {
+        ...own,
+        pixels: own.pixels.map((value, i) => (value + all[i]!) / 2),
+      };
+      expect(differing(halfway, draw(`${type} half on`), ROUNDING)).toBe(0);
+    });
+
+    test(`${type} keeps transparent transparent`, () => {
       const places = transparentPixels(original, REACH[type] ?? 0);
       expect(places.length).toBeGreaterThan(1000);
       const { pixels } = draw(type);
@@ -177,29 +190,29 @@ describe("every shader", () => {
       expect(coloured.length).toBe(0);
     });
 
-    // Colours are multiplied by alpha, so none can be more than it.
-    check(`${type} adds no light`, () => {
-      const { pixels } = draw(type);
-      const tooLight = pixels.filter(
-        (value, i) => i % 4 !== 3 && value > pixels[i | 3]! + ROUNDING,
-      );
-      expect(tooLight.length).toBe(0);
+    test(`${type} adds no light`, () => {
+      addsNoLight(type);
+      addsNoLight(`${type} with less of the colours than of alpha`);
     });
 
-    check(`${type} does the same on a layer as on the scene`, () => {
+    test(`${type} gives a half transparent picture the same colours`, () => {
+      looksTheSameHalfTransparent(type);
+    });
+
+    test(`${type} does the same on a layer as on the scene`, () => {
       expect(
         differing(draw(type), draw(`${type} on a layer`), ROUNDING),
       ).toBeLessThanOrEqual(PIXEL_TOLERANCE);
     });
 
-    check(`${type} looks the same in an old file`, () => {
+    test(`${type} looks the same in an old file`, () => {
       const now = type === "luma_key" ? "luma_key with one threshold" : type;
       expect(
         differing(draw(now), draw(`${type} in an old file`), ROUNDING),
       ).toBe(0);
     });
 
-    check(`${type} shows on the screen as it is exported`, () => {
+    test(`${type} shows on the screen as it is exported`, () => {
       const exported = draw(type);
       const onBlack = Uint8Array.from(exported.pixels, (value, i) =>
         i % 4 === 3 ? 255 : value,
@@ -211,6 +224,78 @@ describe("every shader", () => {
           COLOUR_TOLERANCE,
         ),
       ).toBeLessThanOrEqual(SCREEN_TOLERANCE);
+    });
+  }
+});
+
+describe("other values", () => {
+  for (const name in OTHER_VALUES) {
+    test(`add no light: ${name}`, () => {
+      addsNoLight(name);
+      addsNoLight(`${name}, colours`);
+    });
+
+    test(`give a half transparent picture the same colours: ${name}`, () => {
+      looksTheSameHalfTransparent(name);
+    });
+  }
+});
+
+describe("luma_key hides what is light", () => {
+  const BELOW = [200, 60, 120];
+
+  /** How much of the grey at `x` stays. */
+  const staying = (
+    x: number,
+    [low, top, not]: (typeof LUMA_KEYS)[string],
+  ): number => {
+    const light = x / (original.width - 1);
+    const [from, to] = [Math.min(low, top), Math.max(low, top)];
+    const hidden = light >= to ? 1 : light <= from ? 0 : (light - from) / (to - from);
+    return not ? hidden : 1 - hidden;
+  };
+
+  for (const [name, values] of Object.entries(LUMA_KEYS)) {
+    /** The greys are in the first 40 rows. */
+    const isAsExpected = (
+      picture: Picture,
+      expectedAt: (grey: number, stays: number) => number[],
+    ) => {
+      for (let x = 0; x < picture.width; x++) {
+        const grey = Math.round((255 * x) / (picture.width - 1));
+        const i = (20 * picture.width + x) * 4;
+        const actual = picture.pixels.slice(i, i + 4);
+        expectedAt(grey, staying(x, values)).forEach((value, channel) => {
+          // Where the range is soft, a shade of grey is more than one of what stays.
+          expect(Math.abs(actual[channel]! - value)).toBeLessThanOrEqual(3);
+        });
+      }
+    };
+
+    test(`on a layer above another: ${name}`, () => {
+      isAsExpected(
+        draw(`luma_key on a layer above another, ${name}`),
+        (grey, stays) => [
+          ...BELOW.map((below) => grey * stays + below * (1 - stays)),
+          255,
+        ],
+      );
+    });
+
+    test(`on the scene: ${name}`, () => {
+      const drawing = `luma_key on the scene, ${name}`;
+      isAsExpected(draw(drawing), (grey, stays) => [
+        grey * stays,
+        grey * stays,
+        grey * stays,
+        255 * stays,
+      ]);
+      isAsExpected(drawings[drawing]!.screen, (grey, stays) => [
+        grey * stays,
+        grey * stays,
+        grey * stays,
+        255,
+      ]);
     });
   }
 });
@@ -388,8 +473,7 @@ describe("masks", () => {
     }
   }
 
-  // Known bug: it multiplies by alpha a second time.
-  test.failing("a mask keeps what is half transparent", () => {
+  test("a mask keeps what is half transparent", () => {
     expect(
       differing(original, draw("mask_from that hides nothing"), ROUNDING),
     ).toBe(0);

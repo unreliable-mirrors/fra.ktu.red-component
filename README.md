@@ -32,9 +32,20 @@ bun run test:pictures   # writes the reference pictures again
   with the run.
 - **After adding a shader, or changing one on purpose,** write the pictures again, look at them, and commit them.
   Default values that are picked at random get fixed ones in `tests/support/scenes.ts`.
-- Known bugs are tests that are expected to fail. When you fix one, its test says so: then take it out of
-  `KNOWN_BUGS`, or make its `test.failing` a `test`.
+- Known bugs are tests that are expected to fail. When you fix one, its test says so: then make its `test.failing` a
+  `test`.
 - The browser is found by itself. To use another, put its path in `TEST_BROWSER`.
+
+### Colours in a shader
+
+The colours in a texture are multiplied by alpha. `premultiplied.frag` is put in front of every shader, and has what
+that needs:
+
+- `ownColour(tex)` is the colour without its transparency, for whatever looks at a colour or changes it. Multiply the
+  new one by alpha again.
+- To make something more transparent, multiply all four channels, not only alpha.
+- `opaqueEnough(tex)` is for colours that come from elsewhere than their alpha.
+- Every shader ends with `gl_FragColor = dryWet(before, after, uDryWet);`.
 
 ## Publishing
 

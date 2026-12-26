@@ -113,13 +113,14 @@ void main(){
         threshold = bayer16(blockIndex);
     }
 
-    float white = min(tex.r, min(tex.g, tex.b));
-    float maxChannel = max(tex.r, max(tex.g, tex.b));
+    vec3 colour = ownColour(tex);
+    float white = min(colour.r, min(colour.g, colour.b));
+    float maxChannel = max(colour.r, max(colour.g, colour.b));
 
     float blackAmount = 1.0 - maxChannel;
     float pureAmount = maxChannel - white;
 
-    vec3 residual = tex.rgb - vec3(white);
+    vec3 residual = colour - vec3(white);
     vec3 p = primaryProportions(residual);
     vec3 dominantPrimary = dominant(p);
 
@@ -138,8 +139,8 @@ void main(){
         dithered = uWhite == 1 ? vec3(1.0) : dominantPrimary;
     }
 
-    vec4 dtex = vec4(dithered, tex.a);
+    vec4 dtex = vec4(dithered * tex.a, tex.a);
 
     //DRY/WET
-    gl_FragColor = (1.0-uDryWet)*oTex +uDryWet * dtex;
+    gl_FragColor = dryWet(oTex, dtex, uDryWet);
 }

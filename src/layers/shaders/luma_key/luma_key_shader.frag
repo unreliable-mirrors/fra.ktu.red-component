@@ -9,9 +9,8 @@ uniform vec4 uDryWet;
 
 void main(){
     vec4 oTex = texture2D(uTexture, vTextureCoord);
-    vec4 tex = vec4(oTex.r, oTex.g, oTex.b, oTex.a);
 
-    float luma = dot(oTex.rgb, vec3(0.2126, 0.7152, 0.0722));
+    float luma = dot(ownColour(oTex), vec3(0.2126, 0.7152, 0.0722));
 
     float lowThreshold = min(uLowThreshold, uTopThreshold);
     float topThreshold = max(uLowThreshold, uTopThreshold);
@@ -28,8 +27,8 @@ void main(){
         alphaFactor = 1.0 - alphaFactor;
     }
 
-    tex.a = oTex.a * clamp(alphaFactor, 0.0, 1.0);
+    vec4 tex = oTex * clamp(alphaFactor, 0.0, 1.0);
 
     //DRY/WET
-    gl_FragColor = (1.0-uDryWet)*oTex +uDryWet * tex;
+    gl_FragColor = dryWet(oTex, tex, uDryWet);
 }

@@ -35,5 +35,5 @@ void main() {
     color.x = fract(color.x + (uOffset / 360.0));
     color.xyz = hsv2rgb(color.xyz);
 
-    gl_FragColor = (1.0 - uDryWet) * oTex + uDryWet * color;
+    gl_FragColor = dryWet(oTex, color, uDryWet);
 }

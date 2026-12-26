@@ -75,6 +75,33 @@ export const paintMaskPicture = (): Buffer =>
     return [grey, grey, grey, 255];
   });
 
+const COLOURS: [number, number, number][] = [
+  [255, 0, 0],
+  [0, 0, 255],
+  [10, 20, 30],
+  [250, 240, 245],
+  [90, 160, 60],
+  [200, 60, 120],
+];
+
+/** The same transparency everywhere: greys from black to white, every hue from white to black, and a few colours. */
+export const paintColours = (alpha = 255): Buffer =>
+  paint((x, y) => {
+    const light = (255 * x) / (WIDTH - 1);
+    const colour: [number, number, number] =
+      y < 40
+        ? [light, light, light]
+        : y < 160
+          ? hue(x / WIDTH)
+          : COLOURS[Math.floor(x / 50)]!;
+    const white = y >= 40 && y < 120 ? (120 - y) / 80 : 0;
+    const black = y >= 120 && y < 160 ? (y - 120) / 40 : 0;
+    const [red, green, blue] = colour.map(
+      (value) => (value + (255 - value) * white) * (1 - black),
+    ) as [number, number, number];
+    return [red, green, blue, alpha];
+  });
+
 /** One colour everywhere. */
 export const paintFlatPicture = (alpha = 255): Buffer =>
   paint(() => [200, 60, 120, alpha]);

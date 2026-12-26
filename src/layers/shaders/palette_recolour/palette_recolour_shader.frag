@@ -37,7 +37,7 @@ float hueDistance(float h1, float h2)
 
 void main(){
     vec4 oTex = texture(uTexture, vTextureCoord);
-    vec3 hsv = rgb2hsv(oTex.rgb);
+    vec3 hsv = rgb2hsv(ownColour(oTex));
 
     vec3 color1 = rgb2hsv(uColor1.rgb);
     vec3 color2 = rgb2hsv(uColor2.rgb);
@@ -78,8 +78,8 @@ void main(){
         newColor.z = targetColor.z;
     }
 
-    vec4 tex = vec4(hsv2rgb(newColor), oTex.a);
+    vec4 tex = vec4(hsv2rgb(newColor) * oTex.a, oTex.a);
 
     //DRY/WET
-    gl_FragColor = ((1.0-uDryWet)*oTex) + (uDryWet * tex);
+    gl_FragColor = dryWet(oTex, tex, uDryWet);
 }

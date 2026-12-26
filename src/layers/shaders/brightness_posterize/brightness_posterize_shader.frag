@@ -29,9 +29,9 @@ void main() {
     vec4 color = oTex;
 
     float levels = max(uLevels, 2.0);
-    color.xyz = rgb2hsv(color.xyz);
+    color.xyz = rgb2hsv(ownColour(oTex));
     color.z = roundValue(color.z * levels) / levels;
-    color.xyz = hsv2rgb(color.xyz);
+    color.xyz = hsv2rgb(color.xyz) * oTex.a;
 
-    gl_FragColor = (1.0 - uDryWet) * oTex + uDryWet * color;
+    gl_FragColor = dryWet(oTex, color, uDryWet);
 }

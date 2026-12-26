@@ -37,12 +37,13 @@ void main(){
         return;
     }
 
-    vec4 tex = vec4(oTex.r, oTex.g, oTex.b, oTex.a);
+    vec3 own = ownColour(oTex);
+    vec4 tex = oTex;
 
-    vec4 color = vec4(uToColor.r, uToColor.g, uToColor.b, oTex.a);
+    vec4 color = vec4(uToColor.rgb * oTex.a, oTex.a);
         
     if(uOnlyHue == 1 || uOnlySaturation == 1 || uOnlyLightness == 1){
-        vec3 hsvFrom = rgb2hsv(oTex.rgb);
+        vec3 hsvFrom = rgb2hsv(own);
         vec3 hsvTo = rgb2hsv(vec3(uToColor.rgb));
 
         vec3 hsv = hsvFrom;
@@ -56,11 +57,11 @@ void main(){
             hsv.z = hsvTo.z;
         }
         vec3 rgb = hsv2rgb(vec3(hsv.x, hsv.y, hsv.z));
-        color = vec4(rgb.r,rgb.g,rgb.b,oTex.a);
+        color = vec4(rgb * oTex.a, oTex.a);
     }
-    if(oTex.r >= uFromColor.r - uThreshold && oTex.r <= uFromColor.r + uThreshold &&
-    oTex.g >= uFromColor.g - uThreshold && oTex.g <= uFromColor.g + uThreshold &&
-    oTex.b >= uFromColor.b - uThreshold && oTex.b <= uFromColor.b + uThreshold){
+    if(own.r >= uFromColor.r - uThreshold && own.r <= uFromColor.r + uThreshold &&
+    own.g >= uFromColor.g - uThreshold && own.g <= uFromColor.g + uThreshold &&
+    own.b >= uFromColor.b - uThreshold && own.b <= uFromColor.b + uThreshold){
         if(uNot == 0){
             tex = color;
         }
@@ -69,5 +70,5 @@ void main(){
     }
     
     //DRY/WET
-    gl_FragColor = ((1.0-uDryWet)*oTex) + (uDryWet * tex);
+    gl_FragColor = dryWet(oTex, tex, uDryWet);
 }

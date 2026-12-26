@@ -44,5 +44,5 @@ void main(){
     vec4 tex = texture2D(uTexture, unmapCoord(newCoords));
     
     //DRY/WET
-    gl_FragColor = (1.0-uDryWet)*oTex +uDryWet * tex;
+    gl_FragColor = dryWet(oTex, tex, uDryWet);
 }

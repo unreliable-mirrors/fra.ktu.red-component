@@ -56,7 +56,7 @@ void main(){
         }else{
             vec4 ntex = texture(uTexture, unmapCoord(newCoord));
             if(oTex.a != 0.0){
-                tex = 1.0-ntex;
+                tex = vec4((1.0 - ownColour(ntex)) * ntex.a, ntex.a);
             }else{
                 tex = vec4(0.0,0.0,0.0,0.0);
             }
@@ -64,5 +64,5 @@ void main(){
     }
     
     //DRY/WET
-    gl_FragColor = ((1.0-uDryWet)*oTex) + (uDryWet * tex);
+    gl_FragColor = dryWet(oTex, tex, uDryWet);
 }

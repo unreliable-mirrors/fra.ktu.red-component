@@ -68,6 +68,8 @@ void main() {
 
     color /= uQuality * Directions + 1.0;
     color.xyz = hsv2rgb(color.xyz);
+    // The lightness can be blurred further than alpha.
+    color = opaqueEnough(color);
 
-    gl_FragColor = (1.0 - uDryWet) * oTex + uDryWet * color;
+    gl_FragColor = dryWet(oTex, color, uDryWet);
 }

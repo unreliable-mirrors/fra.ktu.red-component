@@ -63,9 +63,9 @@ void main(){
         float stroke = 1.0 - smoothstep(fadeStart, fadeEnd + 0.001, minDistance);
         stroke = clamp(stroke, 0.0, 1.0);
 
-        tex = mix(oTex, uStrokeColor, stroke);
+        tex = mix(oTex, vec4(uStrokeColor.rgb * uStrokeColor.a, uStrokeColor.a), stroke);
     }
 
     //DRY/WET
-    gl_FragColor = ((1.0-uDryWet)*oTex) + (uDryWet * tex);
+    gl_FragColor = dryWet(oTex, tex, uDryWet);
 }

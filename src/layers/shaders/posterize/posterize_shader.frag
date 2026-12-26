@@ -16,10 +16,11 @@ void main() {
     float levels = max(uLevels, 2.0);
     float scale = levels - 1.0;
 
-    vec4 tex = oTex;
+    vec4 tex = vec4(ownColour(oTex), oTex.a);
     tex.r = roundValue(tex.r * scale) / scale;
     tex.g = roundValue(tex.g * scale) / scale;
     tex.b = roundValue(tex.b * scale) / scale;
+    tex.rgb *= tex.a;
 
-    gl_FragColor = (1.0 - uDryWet) * oTex + uDryWet * tex;
+    gl_FragColor = dryWet(oTex, tex, uDryWet);
 }

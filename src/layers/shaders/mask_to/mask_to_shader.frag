@@ -37,6 +37,7 @@ void main(){
 
     vec4 maskTex = texture(uTexture, vTextureCoord);;
 
+    // Where the mask is transparent, it counts as black.
     float maskLightness = rgb2hsv(maskTex.xyz).z;
     float alphaFactor = 1.0;
     if(maskLightness >= topThreshold){
@@ -52,10 +53,9 @@ void main(){
     gl_FragColor = vec4(0.0,0.0,0.0,0.0);
     if((vBaseCoord.x > 0.0 && vBaseCoord.x < 1.0) && (vBaseCoord.y > 0.0 && vBaseCoord.y < 1.0)){
         if(alphaFactor > 0.0){
-            gl_FragColor = tex;
-            gl_FragColor *= min(alphaFactor, tex.a);
+            gl_FragColor = tex * alphaFactor;
         }
     }
 
-    gl_FragColor = ((1.0-uDryWet)*maskTex) + (uDryWet * gl_FragColor);
+    gl_FragColor = dryWet(maskTex, gl_FragColor, uDryWet);
 }

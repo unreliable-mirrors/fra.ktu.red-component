@@ -9,5 +9,5 @@ void main(){
     vec4 tex = vec4(shade, shade, shade, oTex.a);
 
     //DRY/WET
-    gl_FragColor = (1.0-uDryWet)*oTex +uDryWet * tex;
+    gl_FragColor = dryWet(oTex, tex, uDryWet);
 }

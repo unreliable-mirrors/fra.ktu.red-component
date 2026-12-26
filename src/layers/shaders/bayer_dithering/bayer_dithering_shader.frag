@@ -73,13 +73,14 @@ void main(){
     float levels = max(uLevels, 2.0);
     float scale = levels - 1.0;
 
+    vec3 colour = ownColour(tex);
     vec3 dithered;
-    dithered.r = clamp(floor(tex.r * scale + threshold), 0.0, scale) / scale;
-    dithered.g = clamp(floor(tex.g * scale + threshold), 0.0, scale) / scale;
-    dithered.b = clamp(floor(tex.b * scale + threshold), 0.0, scale) / scale;
+    dithered.r = clamp(floor(colour.r * scale + threshold), 0.0, scale) / scale;
+    dithered.g = clamp(floor(colour.g * scale + threshold), 0.0, scale) / scale;
+    dithered.b = clamp(floor(colour.b * scale + threshold), 0.0, scale) / scale;
 
-    vec4 dtex = vec4(dithered, tex.a);
+    vec4 dtex = vec4(dithered * tex.a, tex.a);
 
     //DRY/WET
-    gl_FragColor = (1.0-uDryWet)*oTex +uDryWet * dtex;
+    gl_FragColor = dryWet(oTex, dtex, uDryWet);
 }

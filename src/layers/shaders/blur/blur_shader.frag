@@ -35,7 +35,8 @@ void main() {
                 blurCoord.y < 0.0 ||
                 blurCoord.y >= 0.99
             ) {
-                color.a += oTex.a;
+                // At least the alpha that comes with the colour.
+                color.a += max(oTex.a, sampleTex.a);
             } else {
                 color.a += sampleTex.a;
             }
@@ -43,5 +44,5 @@ void main() {
     }
 
     color /= uQuality * Directions + 1.0;
-    gl_FragColor = (1.0 - uDryWet) * oTex + uDryWet * color;
+    gl_FragColor = dryWet(oTex, color, uDryWet);
 }

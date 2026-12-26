@@ -1,6 +1,7 @@
 import { AVAILABLE_SHADERS } from "../../dist/index.js";
 import type { LayerRequest, SceneRequest, ShaderRequest } from "./browser.ts";
 import {
+  paintColours,
   paintFlatPicture,
   paintMaskPicture,
   paintRectangle,
@@ -14,6 +15,8 @@ const TEST_PICTURE = asAddress(paintTestPicture());
 const MASK_PICTURE = asAddress(paintMaskPicture());
 const FLAT_PICTURE = asAddress(paintFlatPicture());
 const HALF_TRANSPARENT_PICTURE = asAddress(paintFlatPicture(128));
+const COLOURS = asAddress(paintColours());
+const HALF_TRANSPARENT_COLOURS = asAddress(paintColours(128));
 const RECTANGLE = asAddress(paintRectangle());
 const SMALL_GIF =
   "data:image/gif;base64,R0lGODlhAgACAIAAAAAAAP8AACwAAAAAAgACAAACAwQABQA7";
@@ -37,15 +40,27 @@ const FIXED: Record<string, object> = {
 
 const OFF = { redDryWet: 0, greenDryWet: 0, blueDryWet: 0, alphaDryWet: 0 };
 
+const HALF_ON = {
+  redDryWet: 0.5,
+  greenDryWet: 0.5,
+  blueDryWet: 0.5,
+  alphaDryWet: 0.5,
+};
+const ALL_OF_ALPHA = { redDryWet: 0, greenDryWet: 0.4, blueDryWet: 1 };
+
 /** The scene for one shader. The masks get a second layer, which isn't visible itself. */
-const sceneOf = (type: string, fields: object = {}): SceneRequest => {
+const sceneOf = (
+  type: string,
+  fields: object = {},
+  picture = TEST_PICTURE,
+): SceneRequest => {
   const shader: ShaderRequest = { type, ...FIXED[type], ...fields };
   const layers: LayerRequest[] =
     type === "mask_to"
-      ? [{ picture: MASK_PICTURE }, { picture: TEST_PICTURE, visible: false }]
+      ? [{ picture: MASK_PICTURE }, { picture, visible: false }]
       : type === "mask_from"
-        ? [{ picture: TEST_PICTURE }, { picture: MASK_PICTURE, visible: false }]
-        : [{ picture: TEST_PICTURE }];
+        ? [{ picture }, { picture: MASK_PICTURE, visible: false }]
+        : [{ picture }];
   if (type.startsWith("mask_")) {
     shader.layer = 1;
   }
@@ -89,6 +104,76 @@ export const REFERENCE_SCENES: Record<string, SceneRequest> = {
     transparent: true,
   }),
 };
+
+/** Settings that make a shader treat colours in another way than its default values do. */
+export const OTHER_VALUES: Record<string, [type: string, fields: object]> = {
+  "hnoise, negative": [
+    "hnoise",
+    { noiseSize: 20, lineThickness: 4, strength: 0.5, negative: true },
+  ],
+  "adjustment, too bright": ["adjustment", { brightness: 3, contrast: 3 }],
+  "adjustment, too bright and half transparent": [
+    "adjustment",
+    { brightness: 3, alpha: 0.5 },
+  ],
+  "light_split, on": ["light_split", { darken: true, lighten: true }],
+  "light_split, inverse": [
+    "light_split",
+    { darken: true, lighten: true, inverse: true },
+  ],
+  "palette_recolour, all of the colour": [
+    "palette_recolour",
+    { onlyHue: true, onlySaturation: true, onlyLightness: true },
+  ],
+  "recolour, the hue of all but black": [
+    "recolour",
+    { toColor: "#3f0fc3", not: true, onlyHue: true },
+  ],
+  "chroma, pink": ["chroma", { color: "#c83c78", threshold: 0.3 }],
+  "crosses, as large as they are light": ["crosses", { variableCrossSize: true }],
+  "luma_key, not": ["luma_key", { not: true }],
+  "mask_from, inverse": ["mask_from", { inverse: true }],
+  "mask_to, inverse": ["mask_to", { inverse: true }],
+  "hsb_blur, mostly the lightness": [
+    "hsb_blur",
+    { hueRadius: 1, saturationRadius: 1, lightnessRadius: 20 },
+  ],
+};
+
+/** The colours, as they are and half transparent. */
+const colours = (name: string, type: string, fields: object = {}) => ({
+  [`${name}, colours`]: sceneOf(type, fields, COLOURS),
+  [`${name}, half transparent colours`]: sceneOf(
+    type,
+    fields,
+    HALF_TRANSPARENT_COLOURS,
+  ),
+});
+
+/** Luma Key on greys above one colour, and on both together. */
+const lumaKey = (name: string, fields: object) => {
+  const shaders = [{ type: "luma_key", ...fields }];
+  return {
+    [`luma_key on a layer above another, ${name}`]: {
+      layers: [{ picture: FLAT_PICTURE }, { picture: COLOURS, shaders }],
+    },
+    [`luma_key on the scene, ${name}`]: {
+      layers: [{ picture: FLAT_PICTURE }, { picture: COLOURS }],
+      shaders,
+    },
+  };
+};
+
+/** Low and top threshold, and whether it is the other way round. */
+export const LUMA_KEYS: Record<string, [low: number, top: number, not: boolean]> =
+  {
+    "a soft range": [0.3, 0.7, false],
+    "a soft range, not": [0.3, 0.7, true],
+    "the thresholds swapped": [0.7, 0.3, false],
+    "one threshold": [0.5, 0.5, false],
+    "one threshold, not": [0.5, 0.5, true],
+    "all of the range": [0, 1, false],
+  };
 
 const perMask = (scene: (type: string) => SceneRequest, name: string) =>
   Object.fromEntries(
@@ -252,6 +337,25 @@ export const CHECK_SCENES: Record<string, SceneRequest> = {
   },
 
   ...perShader((type) => sceneOf(type, OFF), "off"),
+  ...perShader((type) => sceneOf(type, HALF_ON), "half on"),
+  ...perShader(
+    (type) => sceneOf(type, ALL_OF_ALPHA),
+    "with less of the colours than of alpha",
+  ),
+  ...Object.assign({}, ...AVAILABLE_SHADERS.map((type) => colours(type, type))),
+  ...Object.assign(
+    {},
+    ...Object.entries(OTHER_VALUES).map(([name, [type, fields]]) => ({
+      [name]: sceneOf(type, fields),
+      ...colours(name, type, fields),
+    })),
+  ),
+  ...Object.assign(
+    {},
+    ...Object.entries(LUMA_KEYS).map(([name, [lowThreshold, topThreshold, not]]) =>
+      lumaKey(name, { lowThreshold, topThreshold, not }),
+    ),
+  ),
   ...perShader((type) => onLayer(sceneOf(type)), "on a layer"),
   "mask picture": { layers: [{ picture: MASK_PICTURE }] },
 

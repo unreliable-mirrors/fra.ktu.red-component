@@ -31,10 +31,10 @@ vec3 hsv2rgb(vec3 c)
 void main(){
     vec4 oTex = texture(uTexture, vTextureCoord);
     
-    vec3 hsv = rgb2hsv(oTex.rgb);
+    vec3 hsv = rgb2hsv(ownColour(oTex));
     if(hsv.z <= uThreshold && uDarken == 1){
         if(uInverse == 0){
-            hsv.z = pow(hsv.z-0.01, uPower);
+            hsv.z = pow(max(hsv.z-0.01, 0.0), uPower);
         }else{
             hsv.z = pow(hsv.z+0.01, 1.0/uPower);
         }
@@ -42,13 +42,13 @@ void main(){
         if(uInverse == 0){
             hsv.z = pow(hsv.z+0.01, 1.0/uPower);
         }else{
-            hsv.z = pow(hsv.z-0.01, uPower);
+            hsv.z = pow(max(hsv.z-0.01, 0.0), uPower);
         }
     }
     vec3 tex3 = hsv2rgb(hsv);
 
-    vec4 tex = vec4(tex3.r, tex3.g, tex3.b, oTex.a);
+    vec4 tex = vec4(tex3 * oTex.a, oTex.a);
     
     //DRY/WET
-    gl_FragColor = ((1.0-uDryWet)*oTex) + (uDryWet * tex);
+    gl_FragColor = dryWet(oTex, tex, uDryWet);
 }

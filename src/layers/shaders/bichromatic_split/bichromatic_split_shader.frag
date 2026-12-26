@@ -33,7 +33,7 @@ void main(){
         return;
     }
 
-    vec3 hsv = rgb2hsv(oTex.rgb);
+    vec3 hsv = rgb2hsv(ownColour(oTex));
     vec3 refHsv;
 
     if(hsv.z <= uThreshold){
@@ -43,8 +43,8 @@ void main(){
     }
 
     vec3 result = hsv2rgb(vec3(refHsv.x, refHsv.y, hsv.z));
-    vec4 tex = vec4(result.r, result.g, result.b, oTex.a);
+    vec4 tex = vec4(result * oTex.a, oTex.a);
 
     //DRY/WET
-    gl_FragColor = ((1.0-uDryWet)*oTex) + (uDryWet * tex);
+    gl_FragColor = dryWet(oTex, tex, uDryWet);
 }
