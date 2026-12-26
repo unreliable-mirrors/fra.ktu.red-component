@@ -252,6 +252,7 @@ export const GRIDS: Record<string, object> = {
   halftone: {},
   hlines: { distance: 10, thickness: 3 },
   hnoise: { noiseSize: 20, lineThickness: 5, strength: 0.5 },
+  montecarlo: {},
   pixelate: { pixelSize: 10 },
   primary_dithering: { pixelSize: 10 },
   scramble: {},

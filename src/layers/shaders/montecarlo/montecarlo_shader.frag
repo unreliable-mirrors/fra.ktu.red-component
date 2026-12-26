@@ -1,8 +1,8 @@
+precision highp float;
 in vec2 vTextureCoord;
 
 uniform sampler2D uTexture;
 
-uniform vec2 uSize;
 uniform float uTime;
 uniform float uStrength;
 uniform int uNot;
@@ -16,7 +16,7 @@ float gold_noise(vec2 xy, float seed){
 
 void main(){
     vec4 oTex = texture(uTexture, vTextureCoord);
-    float noise = gold_noise(vTextureCoord*uSize, uTime);
+    float noise = gold_noise(pixelAt(vTextureCoord), uTime);
     vec4 tex = vec4(0.0, 0.0, 0.0, 0.0);
     if(noise < 1.0-uStrength){
         if(uNot == 0){

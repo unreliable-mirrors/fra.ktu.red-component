@@ -35,7 +35,7 @@ const PIXEL_TOLERANCE = 30;
 /** Rounding, for what is compared with something drawn by the same browser. */
 const ROUNDING = 2;
 /** The screen is drawn upside down compared to an export, so what depends on exact coordinates can round differently. */
-const SCREEN_TOLERANCE = 600;
+const SCREEN_TOLERANCE = 130;
 
 const { drawings, cameras, videos, errors } = await drawScenes({
   ...REFERENCE_SCENES,
@@ -852,10 +852,8 @@ describe("layers smaller than the scene", () => {
 
 describe("an Outer Stroke in the same list changes nothing about the others", () => {
   for (const type of AVAILABLE_SHADERS) {
-    // The noise of Montecarlo depends on the size of the texture: unreliable-mirrors/fra.ktu.red.2#68.
-    const run = type === "montecarlo" ? test.failing : test;
     for (const on of ["layer", "scene"]) {
-      run(`${type} on the ${on}`, () => {
+      test(`${type} on the ${on}`, () => {
         const name = `${type}, small, on the ${on}`;
         expect(
           differing(draw(name), draw(`${name}, then room`), COLOUR_TOLERANCE),
