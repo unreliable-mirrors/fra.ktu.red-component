@@ -1,5 +1,6 @@
 import type { Application } from "pixi.js";
 import { isInstanceOf } from "../helpers/instances.js";
+import { countRoomAroundLayers } from "../helpers/room.js";
 import { DataStore } from "../ktu/ui/core/data_store.js";
 import { EventDispatcher } from "../ktu/ui/core/event_dispatcher.js";
 import type { LayerState } from "../layers/ilayer.js";
@@ -122,6 +123,10 @@ import {
   MoireShader,
   type MoireShaderState,
 } from "../layers/shaders/moire/moire_shader.js";
+import {
+  DropShadowShader,
+  type DropShadowShaderState,
+} from "../layers/shaders/drop_shadow/drop_shadow_shader.js";
 
 export const subscribeToShaderUpdates = (sceneStateId: string) => {
   DataStore.getInstance().setStore(
@@ -374,6 +379,13 @@ export const subscribeToShaderUpdates = (sceneStateId: string) => {
                 sceneStateId + ".shaders",
               );
               break;
+            case "drop_shadow":
+              shaderInstance = new DropShadowShader(
+                sceneStateId,
+                shader as DropShadowShaderState,
+                sceneStateId + ".shaders",
+              );
+              break;
             default:
               shaderInstance = new PixelateShader(
                 sceneStateId,
@@ -412,6 +424,7 @@ export const subscribeToShaderUpdates = (sceneStateId: string) => {
         shaders,
       );
 
+      countRoomAroundLayers(application.stage);
       application.stage.filters = shaders.map((s) => s.shader);
     },
   );

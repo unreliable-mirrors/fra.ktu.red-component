@@ -151,7 +151,23 @@ export abstract class ShaderLayer extends BaseLayer {
       .slice(filters.indexOf(this.shader) + 1)
       .reduce((sum, { padding }) => sum + padding, 0);
     const { width, height } = input.frame;
-    uDrawn.set([after, after, width - 2 * after, height - 2 * after]);
+    // But what is beyond the edges of the scene is, and a Drop Shadow after this one lets it cast a shadow into the scene.
+    const scene = (DataStore.getInstance().getStore("application") as Application)
+      .canvas;
+    const { minX, minY, maxX, maxY } = drawn.getFastGlobalBounds(
+      true,
+      drawnBounds,
+    );
+    const free = (beyond: number) =>
+      Math.min(Math.max(after - Math.ceil(beyond - ROUNDING), 0), after);
+    const left = free(-minX);
+    const top = free(-minY);
+    uDrawn.set([
+      left,
+      top,
+      width - left - free(maxX - scene.width),
+      height - top - free(maxY - scene.height),
+    ]);
     const around = after + this.shader.padding + 0.5;
     const { width: textureWidth, height: textureHeight } = input.source;
     uArea.set([

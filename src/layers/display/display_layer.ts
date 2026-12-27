@@ -116,6 +116,10 @@ import {
   MoireShader,
   type MoireShaderState,
 } from "../shaders/moire/moire_shader.js";
+import {
+  DropShadowShader,
+  type DropShadowShaderState,
+} from "../shaders/drop_shadow/drop_shadow_shader.js";
 
 export type DisplayLayerState = LayerState & {
   shaders: ShaderLayerState[];
@@ -382,6 +386,13 @@ export abstract class DisplayLayer extends BaseLayer {
             layer = new MoireShader(
               this.sceneStateId,
               shader as MoireShaderState,
+              this.sceneStateId + ".layers.!" + this._state.id + ".shaders",
+            );
+            break;
+          case "drop_shadow":
+            layer = new DropShadowShader(
+              this.sceneStateId,
+              shader as DropShadowShaderState,
               this.sceneStateId + ".layers.!" + this._state.id + ".shaders",
             );
             break;

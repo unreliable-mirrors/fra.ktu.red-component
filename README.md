@@ -38,13 +38,17 @@ bun run test:pictures   # writes the reference pictures again
 
 ### Places in a shader
 
-A shader gets a picture of only the visible part of its layer, with room around it when an Outer Stroke needs that.
+A shader gets a picture of only the visible part of its layer, with room around it when an Outer Stroke or a
+Drop Shadow needs that. They ask for it through `padding`, and `helpers/room.ts` counts it for the shaders on the scene.
 `place.frag`, which is in front of every shader too, has what stays in place all the same:
 
 - `pixelAt(vTextureCoord)` is the pixel counted from the corner of the layer, or of the scene for a shader on the scene.
   Grids and noise start from it. Cells, blocks and lines begin at 0, so that those of different shaders line up.
 - `coordOf(pixel)` is the way back, for reading the texture there.
 - `insideArea(coord)` is for whatever reads around a pixel: beyond an edge it gives the edge.
+
+`BlurredAlpha` gives the shape of the picture, blurred as far as you like at little cost, for whatever lies around it.
+See Drop Shadow.
 
 ### Noise
 

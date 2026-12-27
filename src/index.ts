@@ -46,6 +46,7 @@ export type { BichromaticSplitShaderState } from "./layers/shaders/bichromatic_s
 export type { HalftoneShaderState } from "./layers/shaders/halftone/halftone_shader.js";
 export type { RainbowHaloShaderState } from "./layers/shaders/rainbow_halo/rainbow_halo_shader.js";
 export type { MoireShaderState } from "./layers/shaders/moire/moire_shader.js";
+export type { DropShadowShaderState } from "./layers/shaders/drop_shadow/drop_shadow_shader.js";
 export { PixelateShader } from "./layers/shaders/pixelate/pixelate_shader.js";
 export { AdjustmentShader } from "./layers/shaders/adjustment/adjustment_shader.js";
 export { BlurShader } from "./layers/shaders/blur/blur_shader.js";
@@ -77,6 +78,7 @@ export { BichromaticSplitShader } from "./layers/shaders/bichromatic_split/bichr
 export { HalftoneShader } from "./layers/shaders/halftone/halftone_shader.js";
 export { RainbowHaloShader } from "./layers/shaders/rainbow_halo/rainbow_halo_shader.js";
 export { MoireShader } from "./layers/shaders/moire/moire_shader.js";
+export { DropShadowShader } from "./layers/shaders/drop_shadow/drop_shadow_shader.js";
 export type { ModulatorState } from "./modulators/imodulator.js";
 export type { LfoModulatorState } from "./modulators/lfo_modulator.js";
 export type { RingModulatorState } from "./modulators/ring_modulator.js";

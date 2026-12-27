@@ -32,6 +32,7 @@ const FIRST_FIELDS: Record<string, string> = {
   halftone: `${SHADER} size angle softness mode color transparent`,
   rainbow_halo: `${SHADER} radius turns shift arms twist glow`,
   moire: `${SHADER} detail shift size strength softness panX panY mode color`,
+  drop_shadow: `${SHADER} angle distance softness strength color`,
   hlines: `${SHADER} distance thickness`,
   hnoise: `${SHADER} noiseSize lineThickness strength negative`,
   hsb_blur: `${SHADER} hueRadius saturationRadius lightnessRadius ignoreAlpha`,

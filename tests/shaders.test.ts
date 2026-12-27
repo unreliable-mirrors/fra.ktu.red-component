@@ -21,6 +21,7 @@ import {
   OTHER_VALUES,
   REFERENCE_SCENES,
   SEEDS,
+  SHADOW_PLACES,
   STROKES,
 } from "./support/scenes.ts";
 
@@ -105,6 +106,7 @@ const REACH: Record<string, number> = {
   anaglyph: 10,
   blur: 5,
   crosses: 10,
+  drop_shadow: 18,
   hnoise: 1,
   hsb_blur: 5,
   outer_stroke: 3,
@@ -201,9 +203,12 @@ describe("every shader", () => {
       addsNoLight(`${type} with less of the colours than of alpha`);
     });
 
-    test(`${type} gives a half transparent picture the same colours`, () => {
-      looksTheSameHalfTransparent(type);
-    });
+    // The shadow shows through what is half transparent: see drop_shadow below.
+    if (type !== "drop_shadow") {
+      test(`${type} gives a half transparent picture the same colours`, () => {
+        looksTheSameHalfTransparent(type);
+      });
+    }
 
     test(`${type} does the same on a layer as on the scene`, () => {
       expect(
@@ -683,6 +688,142 @@ describe("moire", () => {
   }
 });
 
+describe("drop_shadow", () => {
+  type Rectangle = [left: number, top: number, right: number, bottom: number];
+  const RECTANGLE: Rectangle = [100, 60, 200, 140];
+  const SMALL: Rectangle = [75, 50, 225, 150];
+  const isIn = ([left, top, right, bottom]: Rectangle, x: number, y: number) =>
+    x >= left && x < right && y >= top && y < bottom;
+  const moved = ([left, top, right, bottom]: Rectangle, x: number, y: number) =>
+    [left + x, top + y, right + x, bottom + y] as Rectangle;
+
+  /** How many pixels are less or more opaque than they should be. */
+  const wrong = (
+    name: string,
+    alphaOf: (x: number, y: number) => number,
+  ): number => {
+    const picture = draw(name);
+    let count = 0;
+    for (let y = 0; y < picture.height; y++) {
+      for (let x = 0; x < picture.width; x++) {
+        const difference = alphaAt(picture, x, y) - alphaOf(x, y);
+        count += Number(Math.abs(difference) > ROUNDING);
+      }
+    }
+    return count;
+  };
+
+  const isOpaqueIn = (name: string, ...rectangles: Rectangle[]) =>
+    expect(
+      wrong(name, (x, y) =>
+        rectangles.some((rectangle) => isIn(rectangle, x, y)) ? 255 : 0,
+      ),
+    ).toBe(0);
+
+  for (const [name, [x, y]] of Object.entries(SHADOW_PLACES)) {
+    test(`falls ${name}, and has a hard edge at softness 0`, () => {
+      isOpaqueIn(
+        `drop_shadow that falls ${name}`,
+        RECTANGLE,
+        moved(RECTANGLE, x, y),
+      );
+    });
+  }
+
+  for (const how of [
+    "",
+    ", on the scene",
+    ", under a shader on the scene",
+    ", moved by a modulator",
+  ]) {
+    test(`isn't cut off where its layer ends${how}`, () => {
+      isOpaqueIn(
+        `drop_shadow of a small layer${how}`,
+        SMALL,
+        moved(SMALL, 60, 60),
+      );
+    });
+  }
+
+  for (const softness of [1, 7, 8, 20, 60]) {
+    test(`fades evenly, as far as it is soft: ${softness}`, () => {
+      const picture = draw(`drop_shadow of softness ${softness}`);
+      // To the right of the layer, in the middle of its height, and to the left the same.
+      const fading = Array.from({ length: 75 }, (_, i) =>
+        alphaAt(picture, 225 + i, 100),
+      );
+      const other = Array.from({ length: 75 }, (_, i) =>
+        alphaAt(picture, 74 - i, 100),
+      );
+      expect(fading[0]!).toBeGreaterThan(255 * 0.2);
+      expect(fading[0]!).toBeLessThan(255 / 2);
+      expect(fading[Math.floor(softness / 2)]!).toBeGreaterThan(ROUNDING);
+      expect(fading[Math.ceil(softness) + 1]!).toBeLessThanOrEqual(ROUNDING);
+      fading.forEach((alpha, i) => {
+        expect(Math.abs(alpha - other[i]!)).toBeLessThanOrEqual(ROUNDING);
+        const step = (fading[i - 1] ?? 255 / 2) - alpha;
+        expect(step).toBeGreaterThanOrEqual(0);
+        // At the edge a normal distribution of this width falls the fastest.
+        expect(step).toBeLessThanOrEqual((255 * 1.3) / (softness + 1) + ROUNDING);
+      });
+    });
+  }
+
+  test("is as opaque as its strength says", () => {
+    expect(
+      wrong("drop_shadow, half as strong", (x, y) =>
+        isIn(RECTANGLE, x, y)
+          ? 255
+          : isIn(moved(RECTANGLE, 20, 0), x, y)
+            ? 128
+            : 0,
+      ),
+    ).toBe(0);
+  });
+
+  test("is lighter below what is half transparent, and shows through it", () => {
+    const name = "drop_shadow of a half transparent colour";
+    expect(
+      wrong(name, (x, y) => {
+        const [own, below] = [
+          isIn(SMALL, x, y),
+          isIn(moved(SMALL, 20, 0), x, y),
+        ];
+        return own && below ? 192 : own || below ? 128 : 0;
+      }),
+    ).toBe(0);
+    // Black adds nothing to the colours.
+    const [before, { pixels }] = [
+      draw("half transparent colour, small").pixels,
+      draw(name),
+    ];
+    expect(
+      pixels.filter(
+        (value, i) => i % 4 !== 3 && Math.abs(value - before[i]!) > ROUNDING,
+      ).length,
+    ).toBe(0);
+  });
+
+  for (const after of ["", ", after another shader"]) {
+    test(`comes from what is outside the scene too${after}`, () => {
+      isOpaqueIn(
+        `drop_shadow of what is partly outside${after}`,
+        [0, 60, 50, 140],
+        [70, 60, 170, 140],
+      );
+    });
+  }
+
+  test("shows on the screen as it is exported, hard and in a colour", () => {
+    const { picture, screen } = drawings["drop_shadow-colour"]!;
+    const onBlack = picture.pixels.map((value, i) => (i % 4 === 3 ? 255 : value));
+    expect(
+      differing({ ...picture, pixels: onBlack }, screen, COLOUR_TOLERANCE),
+    ).toBeLessThanOrEqual(PIXEL_TOLERANCE);
+    addsNoLight("drop_shadow-colour");
+  });
+});
+
 describe("masks", () => {
   for (const type of ["mask_from", "mask_to"]) {
     test(`${type} is in place when its file is opened`, () => {
@@ -981,6 +1122,13 @@ describe("an Outer Stroke in the same list changes nothing about the others", ()
         ).toBeLessThanOrEqual(PIXEL_TOLERANCE);
       });
     }
+
+    test(`${type} on a layer that goes beyond the scene`, () => {
+      const name = `${type}, beyond the scene`;
+      expect(
+        differing(draw(name), draw(`${name}, then room`), COLOUR_TOLERANCE),
+      ).toBeLessThanOrEqual(PIXEL_TOLERANCE);
+    });
   }
 });
 

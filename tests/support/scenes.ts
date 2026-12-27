@@ -131,6 +131,13 @@ export const REFERENCE_SCENES: Record<string, SceneRequest> = {
     mode: "transparent",
   }),
   "moire-displace": sceneOf("moire", { strength: 0.5, mode: "displace" }),
+  "drop_shadow-colour": sceneOf("drop_shadow", {
+    angle: 200,
+    distance: 15,
+    softness: 0,
+    strength: 1,
+    color: "#ff0fc3",
+  }),
 };
 
 /** Settings that make a shader treat colours in another way than its default values do. */
@@ -308,6 +315,23 @@ const withRoom = (type: string): Record<string, SceneRequest> => {
   };
 };
 
+/** A layer that goes beyond the scene to the left and above: with room for a shadow, and without. */
+const beyondTheScene = (type: string): Record<string, SceneRequest> => {
+  const { layers, shaders } = sceneOf(type, {
+    ...KEEP_ONE_COLOUR[type],
+    ...GRIDS[type],
+  });
+  const [first, ...others] = layers;
+  const large = { ...first!, panX: 0.4, panY: 0.3 };
+  const on = (shaders: ShaderRequest[]): SceneRequest => ({
+    layers: [{ ...large, shaders }, ...others],
+  });
+  return {
+    [`${type}, beyond the scene`]: on(shaders!),
+    [`${type}, beyond the scene, then room`]: on([...shaders!, ROOM]),
+  };
+};
+
 /** On a layer whose upper left part is 40 pixels outside, and on one that is whole. */
 const movedGrids = (type: string): Record<string, SceneRequest> => {
   const shaders = [{ type, ...GRIDS[type] }];
@@ -454,6 +478,34 @@ const moire = (fields: object, seed?: number): SceneRequest => ({
   ...sceneOf("moire", fields, FLAT_PICTURE),
   seed,
 });
+
+const SHADOW = { type: "drop_shadow", softness: 0, strength: 1 };
+
+/** With hard edges, and as black as can be. */
+const dropShadow = (
+  picture: string,
+  layer: object,
+  fields: object,
+  before: ShaderRequest[] = [],
+): SceneRequest => ({
+  layers: [{ picture, ...layer, shaders: [...before, { ...SHADOW, ...fields }] }],
+});
+
+/** How far the shadow of these falls to the right and down. */
+export const SHADOW_PLACES: Record<string, [x: number, y: number, fields: object]> =
+  {
+    right: [20, 0, { angle: 0, distance: 20 }],
+    down: [0, 20, { angle: 90, distance: 20 }],
+    left: [-20, 0, { angle: 180, distance: 20 }],
+    up: [0, -20, { angle: 270, distance: 20 }],
+    "to the lower right": [20, 20, { distance: 20 * Math.SQRT2 }],
+    "to the other side, with a distance below 0": [-20, 0, { angle: 0, distance: -20 }],
+    "right below it": [0, 0, { distance: 0 }],
+  };
+
+/** Further away than half of the small layer that has it. */
+const FAR_SHADOW = { distance: 60 * Math.SQRT2 };
+const SMALL_FLAT: LayerRequest = { picture: FLAT_PICTURE, scale: 0.5 };
 
 /** The upper one covers the middle of the lower one. */
 const twoLayers = (
@@ -698,6 +750,57 @@ export const CHECK_SCENES: Record<string, SceneRequest> = {
   "moire moved": moire({ panX: 0.5 + 20 / 300, panY: 0.5 - 10 / 200 }),
   "moire at the corner": moire({ size: 1, panX: 0, panY: 0 }),
   "moire at the corner, large": moire({ size: 4, panX: 0, panY: 0 }),
+  ...Object.fromEntries(
+    Object.entries(SHADOW_PLACES).map(([name, [, , fields]]) => [
+      `drop_shadow that falls ${name}`,
+      dropShadow(RECTANGLE, {}, fields),
+    ]),
+  ),
+  "drop_shadow of a small layer": dropShadow(FLAT_PICTURE, { scale: 0.5 }, FAR_SHADOW),
+  "drop_shadow of a small layer, on the scene": {
+    layers: [SMALL_FLAT],
+    shaders: [{ ...SHADOW, ...FAR_SHADOW }],
+  },
+  "drop_shadow of a small layer, under a shader on the scene": {
+    ...dropShadow(FLAT_PICTURE, { scale: 0.5 }, FAR_SHADOW),
+    shaders: [{ type: "adjustment" }],
+  },
+  "drop_shadow of a small layer, moved by a modulator": {
+    ...dropShadow(FLAT_PICTURE, { scale: 0.5 }, {
+      signaledFields: { distance: "modulator.ring_1" },
+    }),
+    opened: true,
+    modulators: [{ type: "ring", name: "ring_1", valueA: FAR_SHADOW.distance }],
+  },
+  ...Object.fromEntries(
+    [1, 7, 8, 20, 60].map((softness) => [
+      `drop_shadow of softness ${softness}`,
+      dropShadow(FLAT_PICTURE, { scale: 0.5 }, { distance: 0, softness }),
+    ]),
+  ),
+  "drop_shadow, half as strong": dropShadow(
+    RECTANGLE,
+    {},
+    { angle: 0, distance: 20, strength: 0.5 },
+  ),
+  "drop_shadow of a half transparent colour": dropShadow(
+    HALF_TRANSPARENT_PICTURE,
+    { scale: 0.5 },
+    { angle: 0, distance: 20 },
+  ),
+  // The rectangle is from -50 to 50, and its shadow begins outside the scene.
+  "drop_shadow of what is partly outside": dropShadow(
+    RECTANGLE,
+    { panX: 0 },
+    { angle: 0, distance: 120 },
+  ),
+  "drop_shadow of what is partly outside, after another shader": dropShadow(
+    RECTANGLE,
+    { panX: 0 },
+    { angle: 0, distance: 120 },
+    [{ type: "adjustment" }],
+  ),
+  ...Object.assign({}, ...AVAILABLE_SHADERS.map(beyondTheScene)),
   "halftone of greys": halftone(MASK_PICTURE),
   "halftone of greys, soft": halftone(MASK_PICTURE, {}, { softness: 1 }),
   "halftone of greys, cmyk": halftone(MASK_PICTURE, {}, { mode: "cmyk" }),
