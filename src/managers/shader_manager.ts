@@ -148,6 +148,10 @@ import {
   RGBlendShader,
   type RGBlendShaderState,
 } from "../layers/shaders/rgblend/rgblend_shader.js";
+import {
+  DualRecolourShader,
+  type DualRecolourShaderState,
+} from "../layers/shaders/dual_recolour/dual_recolour_shader.js";
 
 export const subscribeToShaderUpdates = (sceneStateId: string) => {
   DataStore.getInstance().setStore(
@@ -439,6 +443,13 @@ export const subscribeToShaderUpdates = (sceneStateId: string) => {
               shaderInstance = new RGBlendShader(
                 sceneStateId,
                 shader as RGBlendShaderState,
+                sceneStateId + ".shaders",
+              );
+              break;
+            case "dual_recolour":
+              shaderInstance = new DualRecolourShader(
+                sceneStateId,
+                shader as DualRecolourShaderState,
                 sceneStateId + ".shaders",
               );
               break;

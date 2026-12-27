@@ -36,7 +36,8 @@ export type ShaderType =
   | "strobe"
   | "antialias"
   | "movement_extraction"
-  | "rgblend";
+  | "rgblend"
+  | "dual_recolour";
 export type ModulatorType = "lfo" | "random" | "ring" | "compressor";
 
 export const AVAILABLE_LAYERS: LayerType[] = ["background", "video", "camera"];
@@ -78,6 +79,7 @@ export const AVAILABLE_SHADERS: ShaderType[] = [
   "antialias",
   "movement_extraction",
   "rgblend",
+  "dual_recolour",
 ];
 export const AVAILABLE_MODULATORS: ModulatorType[] = [
   "lfo",
@@ -91,6 +93,7 @@ export const CATEGORIZED_SHADERS: Record<string, ShaderType[]> = {
     "bnw",
     "negative",
     "recolour",
+    "dual_recolour",
     "light_split",
     "posterize",
     "hue_offset",

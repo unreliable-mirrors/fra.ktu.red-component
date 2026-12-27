@@ -32,6 +32,8 @@ const RECTANGLE = asAddress(paintRectangle());
 /** Hues just below and just above 0. */
 const TWO_REDS = asAddress(paintTwoColours([230, 20, 50], [230, 50, 20]));
 const RED_AND_CYAN = asAddress(paintTwoColours([255, 0, 0], [0, 255, 255]));
+const RED_AND_BLUE = asAddress(paintTwoColours([255, 0, 0], [0, 0, 255]));
+const BLUE_AND_RED = asAddress(paintTwoColours([0, 0, 255], [255, 0, 0]));
 const DISC = asAddress(paintDisc());
 const PIXELS_IN_TURN = asAddress(paintFineTexture(false));
 const SINGLE_PIXELS = asAddress(paintFineTexture(true));
@@ -54,6 +56,7 @@ const FIXED: Record<string, object> = {
     color5: "#a70fff",
   },
   recolour: { toColor: "#ff0fc3" },
+  dual_recolour: { toColor1: "#5b0fff", toColor2: "#ffd60f" },
 };
 
 /** For what does nothing at the start of a scene: a time in seconds when it does. */
@@ -127,6 +130,13 @@ function onWay(type: string, fields: object = {}): SceneRequest {
     moments: Array.from({ length: 26 }, (_, time) => way(time)),
   };
 }
+
+const RED_AND_BLUE_SWAPPED = {
+  fromColor1: "#ff0000",
+  toColor1: "#0000ff",
+  fromColor2: "#0000ff",
+  toColor2: "#ff0000",
+};
 
 /** Each of these has a picture in `pictures/`. */
 export const REFERENCE_SCENES: Record<string, SceneRequest> = {
@@ -217,6 +227,11 @@ export const REFERENCE_SCENES: Record<string, SceneRequest> = {
       },
     ],
   },
+  "dual_recolour-soft": sceneOf(
+    "dual_recolour",
+    { ...RED_AND_BLUE_SWAPPED, threshold1: 0.4, threshold2: 0.4, softness: 0.4 },
+    COLOURS,
+  ),
   "strobe-colour": sceneOf("strobe", { color: "#ff0fc3", redDryWet: 0.7 }),
   "strobe-negative": sceneOf("strobe", { mode: "negative" }),
   "strobe-transparent": sceneOf("strobe", {
@@ -251,6 +266,14 @@ export const OTHER_VALUES: Record<string, [type: string, fields: object]> = {
   "recolour, the hue of all but black": [
     "recolour",
     { toColor: "#3f0fc3", not: true, onlyHue: true },
+  ],
+  "dual_recolour, soft": [
+    "dual_recolour",
+    { ...RED_AND_BLUE_SWAPPED, threshold1: 0.5, threshold2: 0.6, softness: 0.5 },
+  ],
+  "dual_recolour, soft and only the hue": [
+    "dual_recolour",
+    { ...RED_AND_BLUE_SWAPPED, softness: 0.3, onlyHue: true },
   ],
   "chroma, pink": ["chroma", { color: "#c83c78", threshold: 0.3 }],
   "crosses, as large as they are light": ["crosses", { variableCrossSize: true }],
@@ -1081,6 +1104,71 @@ const blends: Record<string, SceneRequest> = {
   },
 };
 
+/** Values for Recolour that one pair of Dual Recolour is compared with. */
+export const RECOLOURS: Record<string, object> = {
+  "a hard colour": {},
+  "a half transparent colour": { toColor: "#0f9fff40" },
+  "only the hue": { onlyHue: true },
+  "only the saturation": { onlySaturation: true },
+  "only the lightness": { onlyLightness: true },
+  "hue and lightness": { onlyHue: true, onlyLightness: true },
+};
+/** With the same values as Recolour in one pair, while the other matches nothing. */
+const pairAsRecolour = (pair: 1 | 2, { fromColor, toColor, threshold, ...only }: any) => ({
+  ...only,
+  threshold1: -1,
+  threshold2: -1,
+  [`fromColor${pair}`]: fromColor,
+  [`toColor${pair}`]: toColor,
+  [`threshold${pair}`]: threshold,
+});
+const dualRecolours: Record<string, SceneRequest> = {
+  ...Object.fromEntries(
+    Object.entries(RECOLOURS).flatMap(([name, values]) => {
+      const fields = { fromColor: "#e04030", toColor: "#0f9f5f", threshold: 0.35, ...values };
+      const picture = HALF_TRANSPARENT_COLOURS;
+      return [
+        [`recolour, ${name}`, sceneOf("recolour", fields, COLOURS)],
+        [`recolour, ${name}, half transparent`, sceneOf("recolour", fields, picture)],
+        ...([1, 2] as const).flatMap((pair) => {
+          const same = pairAsRecolour(pair, fields);
+          return [
+            [`dual_recolour, pair ${pair}, ${name}`, sceneOf("dual_recolour", same, COLOURS)],
+            [`dual_recolour, pair ${pair}, ${name}, half transparent`, sceneOf("dual_recolour", same, picture)],
+          ];
+        }),
+      ];
+    }),
+  ),
+  "red and blue": { layers: [{ picture: RED_AND_BLUE }] },
+  "blue and red": { layers: [{ picture: BLUE_AND_RED }] },
+  "dual_recolour, red and blue change places": sceneOf(
+    "dual_recolour",
+    RED_AND_BLUE_SWAPPED,
+    RED_AND_BLUE,
+  ),
+  "dual_recolour, both match everything": sceneOf(
+    "dual_recolour",
+    { threshold1: 1, threshold2: 1 },
+    COLOURS,
+  ),
+  "dual_recolour, both match everything, softly": sceneOf(
+    "dual_recolour",
+    { threshold1: 0.6, threshold2: 0.6, softness: 0.3 },
+    COLOURS,
+  ),
+  "dual_recolour, twice the same": sceneOf(
+    "dual_recolour",
+    { fromColor2: "#000000", threshold1: 1, threshold2: 1 },
+    COLOURS,
+  ),
+  "dual_recolour, one soft pair": sceneOf(
+    "dual_recolour",
+    { toColor1: "#ff0000", threshold1: 0.5, threshold2: -1, softness: 0.25 },
+    COLOURS,
+  ),
+};
+
 /** What gives colours below 0, above 1 and brighter than alpha, and something after it that would show them. */
 export const BEYOND: Record<string, ShaderRequest[]> = {
   "strong contrast": [{ type: "adjustment", contrast: 3 }, { type: "blur" }],
@@ -1352,6 +1440,7 @@ export const CHECK_SCENES: Record<string, SceneRequest> = {
     { ...SHADOW, angle: 90, distance: 50 },
   ]),
   ...strobes,
+  ...dualRecolours,
   "strobe, transparent, above another layer": {
     layers: [
       { picture: TEST_PICTURE },

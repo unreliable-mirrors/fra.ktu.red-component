@@ -38,6 +38,7 @@ const FIRST_FIELDS: Record<string, string> = {
   strobe: `${SHADER} speed flash mode color`,
   movement_extraction: `${SHADER} delay threshold softness strength show color rest restColor`,
   rgblend: `${SHADER} redMode greenMode blueMode`,
+  dual_recolour: `${SHADER} fromColor1 toColor1 threshold1 fromColor2 toColor2 threshold2 softness onlyHue onlySaturation onlyLightness`,
   hlines: `${SHADER} distance thickness`,
   hnoise: `${SHADER} noiseSize lineThickness strength negative`,
   hsb_blur: `${SHADER} hueRadius saturationRadius lightnessRadius ignoreAlpha`,

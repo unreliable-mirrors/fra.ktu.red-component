@@ -27,6 +27,7 @@ import {
   NO_MOVEMENTS,
   OTHER_VALUES,
   READ_ANOTHER_LAYER,
+  RECOLOURS,
   REFERENCE_SCENES,
   SAME_MOVEMENTS,
   SAME_ONIONS,
@@ -1275,6 +1276,69 @@ describe("rgblend", () => {
         0,
       ),
     ).toBe(0);
+  });
+});
+
+describe("dual_recolour", () => {
+  /** The greys from black to white, one for each column. */
+  const greys = (name: string) => {
+    const { width, pixels } = draw(name);
+    return Array.from({ length: width }, (_, x) => [
+      ...pixels.slice((20 * width + x) * 4, (20 * width + x) * 4 + 3),
+    ]);
+  };
+  const FIRST = [91, 15, 255];
+  const SECOND = [255, 214, 15];
+
+  for (const name in RECOLOURS) {
+    for (const pair of [1, 2]) {
+      test(`pair ${pair} does exactly what Recolour does: ${name}`, () => {
+        for (const kind of [name, `${name}, half transparent`]) {
+          const recolour = draw(`recolour, ${kind}`);
+          expect(differing(recolour, draw(`dual_recolour, pair ${pair}, ${kind}`), 0)).toBe(0);
+        }
+      });
+    }
+  }
+
+  test("two colours change places", () => {
+    expect(
+      differing(draw("blue and red"), draw("dual_recolour, red and blue change places"), 0),
+    ).toBe(0);
+    expect(differing(draw("red and blue"), draw("blue and red"), 0)).toBe(60_000);
+  });
+
+  test("where both match, the nearer one wins", () => {
+    greys("dual_recolour, both match everything").forEach((colour, x) => {
+      expect(colour).toEqual(x < 150 ? FIRST : SECOND);
+    });
+  });
+
+  test("where both are equally near, the first one wins", () => {
+    for (const colour of greys("dual_recolour, twice the same")) {
+      expect(colour).toEqual(FIRST);
+    }
+  });
+
+  test("softness fades into the original on both sides of the threshold", () => {
+    greys("dual_recolour, one soft pair").forEach(([red, green], x) => {
+      const grey = x / 299;
+      const t = Math.min(Math.max((grey - 0.25) / 0.5, 0), 1);
+      const matches = 1 - t * t * (3 - 2 * t);
+      expect(Math.abs(red! - 255 * (matches + grey * (1 - matches)))).toBeLessThanOrEqual(ROUNDING);
+      expect(Math.abs(green! - 255 * grey * (1 - matches))).toBeLessThanOrEqual(ROUNDING);
+    });
+  });
+
+  test("with softness, there is no seam where the pairs meet", () => {
+    const all = greys("dual_recolour, both match everything, softly");
+    expect(all[0]).toEqual(FIRST);
+    expect(all.at(-1)).toEqual(SECOND);
+    all.slice(1).forEach((colour, x) => {
+      colour.forEach((value, channel) => {
+        expect(Math.abs(value - all[x]![channel]!)).toBeLessThanOrEqual(8);
+      });
+    });
   });
 });
 

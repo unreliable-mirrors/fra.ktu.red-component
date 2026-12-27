@@ -141,6 +141,10 @@ import {
   RGBlendShader,
   type RGBlendShaderState,
 } from "../shaders/rgblend/rgblend_shader.js";
+import {
+  DualRecolourShader,
+  type DualRecolourShaderState,
+} from "../shaders/dual_recolour/dual_recolour_shader.js";
 
 /** Too small to be seen. */
 const SMALLEST_SCALE = 1e-6;
@@ -457,6 +461,13 @@ export abstract class DisplayLayer extends BaseLayer {
             layer = new RGBlendShader(
               this.sceneStateId,
               shader as RGBlendShaderState,
+              this.sceneStateId + ".layers.!" + this._state.id + ".shaders",
+            );
+            break;
+          case "dual_recolour":
+            layer = new DualRecolourShader(
+              this.sceneStateId,
+              shader as DualRecolourShaderState,
               this.sceneStateId + ".layers.!" + this._state.id + ".shaders",
             );
             break;
