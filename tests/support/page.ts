@@ -135,9 +135,11 @@ const draw = async (request: SceneRequest) => {
   lastPicture = request.layers.find((layer) => layer.loadsLast)?.picture;
   const shaderState = ({ type, layer, ...fields }: any) => {
     const state = { ...defaultsOf(type), ...fields, id: nextId++ };
-    const field = { mask_to: "baseLayerId", mask_from: "maskLayerId" }[
-      type as string
-    ];
+    const field = {
+      mask_to: "baseLayerId",
+      mask_from: "maskLayerId",
+      rgblend: "blendLayerId",
+    }[type as string];
     if (field) {
       chooseLayers.push(() => (state[field] = ids[layer]));
       unchooseLayers.push(() => {

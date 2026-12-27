@@ -69,7 +69,10 @@ const HALF_ON = {
 };
 const ALL_OF_ALPHA = { redDryWet: 0, greenDryWet: 0.4, blueDryWet: 1 };
 
-/** The scene for one shader. The masks get a second layer, which isn't visible itself. */
+/** These read another layer. */
+export const READ_ANOTHER_LAYER = ["mask_from", "mask_to", "rgblend"];
+
+/** The scene for one shader. Those that read another layer get a second one, which isn't visible itself. */
 const sceneOf = (
   type: string,
   fields: object = {},
@@ -81,8 +84,10 @@ const sceneOf = (
       ? [{ picture: MASK_PICTURE }, { picture, visible: false }]
       : type === "mask_from"
         ? [{ picture }, { picture: MASK_PICTURE, visible: false }]
-        : [{ picture }];
-  if (type.startsWith("mask_")) {
+        : type === "rgblend"
+          ? [{ picture }, { picture: COLOURS, visible: false }]
+          : [{ picture }];
+  if (READ_ANOTHER_LAYER.includes(type)) {
     shader.layer = 1;
   }
   return { layers, shaders: [shader], time: TIMES[type] };
@@ -197,6 +202,21 @@ export const REFERENCE_SCENES: Record<string, SceneRequest> = {
     show: "difference",
     rest: "colour",
   }),
+  "rgblend-transparent": {
+    layers: [
+      { picture: COLOURS },
+      { picture: TEST_PICTURE, visible: false, scale: 0.8, rotation: 0.3 },
+    ],
+    shaders: [
+      {
+        type: "rgblend",
+        layer: 1,
+        redMode: "normal",
+        greenMode: "overlay",
+        blueMode: "subtract",
+      },
+    ],
+  },
   "strobe-colour": sceneOf("strobe", { color: "#ff0fc3", redDryWet: 0.7 }),
   "strobe-negative": sceneOf("strobe", { mode: "negative" }),
   "strobe-transparent": sceneOf("strobe", {
@@ -259,6 +279,14 @@ export const OTHER_VALUES: Record<string, [type: string, fields: object]> = {
   "strobe, pink": ["strobe", { color: "#ff0fc3" }],
   "strobe, negative": ["strobe", { mode: "negative" }],
   "strobe, transparent": ["strobe", { mode: "transparent" }],
+  "rgblend, normal, overlay and add": [
+    "rgblend",
+    { redMode: "normal", greenMode: "overlay", blueMode: "add" },
+  ],
+  "rgblend, subtract, lighten and darken": [
+    "rgblend",
+    { redMode: "subtract", greenMode: "lighten", blueMode: "darken" },
+  ],
   "movement_extraction, on a colour": ["movement_extraction", { rest: "colour" }],
 };
 
@@ -297,9 +325,9 @@ export const LUMA_KEYS: Record<string, [low: number, top: number, not: boolean]>
     "all of the range": [0, 1, false],
   };
 
-const perMask = (scene: (type: string) => SceneRequest, name: string) =>
+const perReader = (scene: (type: string) => SceneRequest, name: string) =>
   Object.fromEntries(
-    ["mask_from", "mask_to"].map((type) => [`${type} ${name}`, scene(type)]),
+    READ_ANOTHER_LAYER.map((type) => [`${type} ${name}`, scene(type)]),
   );
 
 /** Moved, scaled and turned, each in another way. */
@@ -308,7 +336,7 @@ const SMALL_BOTH: Partial<LayerRequest>[] = [
   { scale: 0.6, panX: 0.55, panY: 0.45, rotation: -0.5, hFlip: true },
 ];
 
-/** A mask on a layer, whose two layers have these fields. */
+/** One that reads another layer, on a layer. The two layers have these fields. */
 const masked = (
   type: string,
   fields: Partial<LayerRequest>[] = [],
@@ -963,6 +991,96 @@ const old = (type: string, fields: object = {}): SceneRequest => ({
   without: [...ADDED_FIELDS, ...(ADDED_TO[type] ?? [])],
 });
 
+const BLEND_OWN = [
+  [51, 102, 204],
+  [204, 153, 51],
+] as const;
+const BLEND_OTHER = [102, 153, 204] as const;
+/** In fifths of 255, the left half is 1, 2, 4 and the right half 4, 3, 1. The other layer is 2, 3, 4. */
+const blendPicture = (alpha?: number) =>
+  asAddress(paintTwoColours([...BLEND_OWN[0]], [...BLEND_OWN[1]], alpha));
+const blendOther = (alpha?: number) =>
+  asAddress(paintTwoColours([...BLEND_OTHER], [...BLEND_OTHER], alpha));
+
+/** What each mode makes of these colours on the left and on the right, worked out by hand. */
+export const BLENDS: Record<string, [left: number[], right: number[]]> = {
+  normal: [[102, 153, 204], [102, 153, 204]],
+  multiply: [[20.4, 61.2, 163.2], [81.6, 91.8, 40.8]],
+  screen: [[132.6, 193.8, 244.8], [224.4, 214.2, 214.2]],
+  overlay: [[40.8, 122.4, 234.6], [193.8, 173.4, 81.6]],
+  add: [[153, 255, 255], [255, 255, 255]],
+  subtract: [[0, 0, 0], [102, 0, 0]],
+  difference: [[51, 51, 0], [102, 0, 153]],
+  lighten: [[102, 153, 204], [204, 153, 204]],
+  darken: [[51, 102, 204], [102, 153, 51]],
+};
+/** The colours that the modes are tried on, left and right. */
+export const BLENDED = BLEND_OWN;
+
+const everyChannel = (mode: string) => ({
+  redMode: mode,
+  greenMode: mode,
+  blueMode: mode,
+});
+
+const blendOf = (
+  fields: object,
+  { own = 255, other = 255 }: { own?: number; other?: number } = {},
+): SceneRequest => ({
+  layers: [
+    { picture: blendPicture(own) },
+    { picture: blendOther(other), visible: false },
+  ],
+  shaders: [{ type: "rgblend", layer: 1, ...fields }],
+});
+
+const blends: Record<string, SceneRequest> = {
+  ...Object.fromEntries(
+    Object.keys(BLENDS).flatMap((mode) => {
+      const fields = everyChannel(mode);
+      return [
+        [`rgblend, ${mode}`, blendOf(fields)],
+        [`rgblend, ${mode}, half transparent`, blendOf(fields, { own: 128 })],
+        [
+          `rgblend, ${mode}, with a half transparent layer`,
+          blendOf(fields, { other: 128 }),
+        ],
+        [
+          `rgblend, ${mode}, with a transparent layer`,
+          blendOf(fields, { other: 0 }),
+        ],
+      ];
+    }),
+  ),
+  "rgblend, a mode for each": blendOf({
+    redMode: "add",
+    greenMode: "multiply",
+    blueMode: "difference",
+  }),
+  "rgblend, only red": blendOf({
+    ...everyChannel("multiply"),
+    greenDryWet: 0,
+    blueDryWet: 0,
+  }),
+  "rgblend, only green": blendOf({
+    ...everyChannel("multiply"),
+    redDryWet: 0,
+    blueDryWet: 0,
+  }),
+  "rgblend, only blue": blendOf({
+    ...everyChannel("multiply"),
+    redDryWet: 0,
+    greenDryWet: 0,
+  }),
+  "rgblend, a mode that it doesn't know": blendOf(everyChannel("glow")),
+  "rgblend with a layer that has a shader": {
+    ...sceneOf("rgblend"),
+    layers: sceneOf("rgblend").layers.map((layer, i) =>
+      i === 1 ? { ...layer, shaders: [{ type: "negative" }] } : layer,
+    ),
+  },
+};
+
 export const CHECK_SCENES: Record<string, SceneRequest> = {
   ...perShader((type) => old(type), "in an old file"),
   "luma_key in an old file": old("luma_key", { threshold: 0.4 }),
@@ -1290,8 +1408,13 @@ export const CHECK_SCENES: Record<string, SceneRequest> = {
     ),
   ),
 
-  "mask_from, opened": { ...onLayer(sceneOf("mask_from")), opened: true },
-  "mask_to, opened": { ...onLayer(sceneOf("mask_to")), opened: true },
+  ...Object.fromEntries(
+    READ_ANOTHER_LAYER.map((type) => [
+      `${type}, opened`,
+      { ...onLayer(sceneOf(type)), opened: true },
+    ]),
+  ),
+  ...blends,
   "mask_from under a layer with a shader": {
     layers: [
       ...onLayer(sceneOf("mask_from")).layers,
@@ -1304,20 +1427,20 @@ export const CHECK_SCENES: Record<string, SceneRequest> = {
       },
     ],
   },
-  ...perMask((type) => masked(type, SMALL_BOTH), "of moved layers"),
-  ...perMask(
+  ...perReader((type) => masked(type, SMALL_BOTH), "of moved layers"),
+  ...perReader(
     (type) => ({ ...masked(type), then: SMALL_BOTH }),
     "whose layers move",
   ),
-  ...perMask(
+  ...perReader(
     (type) => ({ ...masked(type), then: [{}, SMALL_BOTH[1]!] }),
     "whose other layer moves",
   ),
-  ...perMask(
+  ...perReader(
     (type) => masked(type, [{}, SMALL_BOTH[1]!]),
     "of a moved other layer",
   ),
-  ...perMask((type) => {
+  ...perReader((type) => {
     const scene = masked(type, SMALL_BOTH);
     const [own, other] = scene.layers as [LayerRequest, LayerRequest];
     return {
@@ -1325,33 +1448,33 @@ export const CHECK_SCENES: Record<string, SceneRequest> = {
       then: [{}, { picture: other.picture }],
     };
   }, "whose other layer gets its picture later"),
-  ...perMask(
+  ...perReader(
     (type) => ({ ...masked(type), then: [{}, "removed"] }),
     "whose other layer is removed",
   ),
-  ...perMask((type) => {
+  ...perReader((type) => {
     const { layers } = masked(type);
     const own = layers[0]!;
     const shaders = own.shaders!.map((shader) => ({ ...shader, layer: -1 }));
     return { layers: [{ ...own, shaders }] };
   }, "without another layer"),
-  ...perMask(
+  ...perReader(
     (type) => ({ ...masked(type), unchosen: "undone" }),
     "whose choice of a layer is undone",
   ),
-  ...perMask(
+  ...perReader(
     (type) => ({ ...masked(type), unchosen: "none" }),
     "whose layer is changed to none",
   ),
-  ...perMask(
+  ...perReader(
     (type) => ({ ...sceneOf(type), unchosen: "undone" }),
     "on the scene whose choice of a layer is undone",
   ),
-  ...perMask(
+  ...perReader(
     (type) => maskedBySmaller(type, OFF),
     "a smaller layer, at dry/wet 0",
   ),
-  ...perMask(
+  ...perReader(
     (type) => maskedBySmaller(type, { visible: false }),
     "a smaller layer, switched off",
   ),

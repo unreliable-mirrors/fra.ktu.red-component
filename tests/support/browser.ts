@@ -7,7 +7,7 @@ import { HEIGHT, WIDTH, type Picture } from "./picture.ts";
 
 export type ShaderRequest = {
   type: string;
-  /** For the masks: which layer of the scene they use, counted from 0. */
+  /** For those that read another layer: which layer of the scene they use, counted from 0. */
   layer?: number;
   /** Any other field gets its default value. */
   [field: string]: unknown;
@@ -53,7 +53,7 @@ export type SceneRequest = {
   broughtBack?: boolean;
   /** Then time goes on. The last one is what is seen. */
   moments?: Moment[];
-  /** At the end the masks lose their layer: by undoing the choice, or by choosing none. */
+  /** At the end the shaders that read another layer lose it: by undoing the choice, or by choosing none. */
   unchosen?: "undone" | "none";
 };
 

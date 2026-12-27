@@ -37,6 +37,7 @@ const FIRST_FIELDS: Record<string, string> = {
   onion_skin: `${SHADER} copies spacing opacity falloff tint tintStrength front`,
   strobe: `${SHADER} speed flash mode color`,
   movement_extraction: `${SHADER} delay threshold softness strength show color rest restColor`,
+  rgblend: `${SHADER} redMode greenMode blueMode`,
   hlines: `${SHADER} distance thickness`,
   hnoise: `${SHADER} noiseSize lineThickness strength negative`,
   hsb_blur: `${SHADER} hueRadius saturationRadius lightnessRadius ignoreAlpha`,

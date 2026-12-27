@@ -110,7 +110,8 @@ export const paintFlatPicture = (alpha = 255): Buffer =>
 export const paintTwoColours = (
   left: [number, number, number],
   right: [number, number, number],
-): Buffer => paint((x) => [...(x < WIDTH / 2 ? left : right), 255]);
+  alpha = 255,
+): Buffer => paint((x) => [...(x < WIDTH / 2 ? left : right), alpha]);
 
 /** A red disc in the middle, and cyan around it. */
 export const paintDisc = (): Buffer =>

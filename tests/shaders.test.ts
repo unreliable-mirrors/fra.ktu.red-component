@@ -14,6 +14,8 @@ import {
   type Picture,
 } from "./support/picture.ts";
 import {
+  BLENDED,
+  BLENDS,
   CHECK_SCENES,
   GRIDS,
   HALO_ARMS,
@@ -23,6 +25,7 @@ import {
   NOTHING_TO_SMOOTH,
   NO_MOVEMENTS,
   OTHER_VALUES,
+  READ_ANOTHER_LAYER,
   REFERENCE_SCENES,
   SAME_MOVEMENTS,
   SAME_ONIONS,
@@ -1170,8 +1173,102 @@ describe("antialias", () => {
   });
 });
 
-describe("masks", () => {
-  for (const type of ["mask_from", "mask_to"]) {
+describe("rgblend", () => {
+  /** On the left and on the right. A half transparent layer has 128 for alpha. */
+  const isColoured = (name: string, expected: number[][], alpha = 255) => {
+    const { width, pixels } = draw(name);
+    expected.forEach((colour, side) => {
+      const i = (100 * width + (side === 0 ? 75 : 225)) * 4;
+      const all = [...colour.map((value) => (value * alpha) / 255), alpha];
+      all.forEach((value, channel) => {
+        expect(Math.abs(pixels[i + channel]! - value)).toBeLessThanOrEqual(
+          ROUNDING,
+        );
+      });
+    });
+  };
+  const own = BLENDED.map((colour) => [...colour]);
+
+  for (const [mode, expected] of Object.entries(BLENDS)) {
+    test(`${mode} is as worked out by hand`, () => {
+      isColoured(`rgblend, ${mode}`, expected);
+    });
+
+    test(`${mode} on a half transparent picture keeps its alpha`, () => {
+      isColoured(`rgblend, ${mode}, half transparent`, expected, 128);
+    });
+
+    test(`${mode} is half as strong with a half transparent layer`, () => {
+      const share = 128 / 255;
+      isColoured(
+        `rgblend, ${mode}, with a half transparent layer`,
+        expected.map((colour, side) =>
+          colour.map(
+            (value, channel) =>
+              value * share + own[side]![channel]! * (1 - share),
+          ),
+        ),
+      );
+    });
+
+    test(`${mode} changes nothing with a transparent layer`, () => {
+      isColoured(`rgblend, ${mode}, with a transparent layer`, own);
+    });
+  }
+
+  test("each channel has a mode of its own", () => {
+    isColoured(
+      "rgblend, a mode for each",
+      [0, 1].map((side) => [
+        BLENDS.add![side]![0]!,
+        BLENDS.multiply![side]![1]!,
+        BLENDS.difference![side]![2]!,
+      ]),
+    );
+  });
+
+  ["red", "green", "blue"].forEach((name, blended) => {
+    test(`only ${name} changes when the others are dry`, () => {
+      isColoured(
+        `rgblend, only ${name}`,
+        own.map((colour, side) =>
+          colour.map((value, channel) =>
+            channel === blended ? BLENDS.multiply![side]![channel]! : value,
+          ),
+        ),
+      );
+    });
+  });
+
+  test("a mode that it doesn't know is normal", () => {
+    isColoured("rgblend, a mode that it doesn't know", BLENDS.normal!);
+  });
+
+  for (const without of [
+    "without another layer",
+    "whose other layer is removed",
+    "whose choice of a layer is undone",
+    "whose layer is changed to none",
+    "on the scene whose choice of a layer is undone",
+  ]) {
+    test(`${without} it changes nothing`, () => {
+      expect(differing(original, draw(`rgblend ${without}`), 0)).toBe(0);
+    });
+  }
+
+  test("reads the other layer without its shaders, as the masks do", () => {
+    expect(
+      differing(
+        draw("rgblend"),
+        draw("rgblend with a layer that has a shader"),
+        0,
+      ),
+    ).toBe(0);
+  });
+});
+
+describe("shaders that read another layer", () => {
+  for (const type of READ_ANOTHER_LAYER) {
     test(`${type} is in place when its file is opened`, () => {
       expect(
         differing(draw(type), draw(`${type}, opened`), ROUNDING),
@@ -1235,7 +1332,7 @@ describe("masks", () => {
     expect(moved).toBeLessThanOrEqual(PIXEL_TOLERANCE);
   });
 
-  for (const type of ["mask_from", "mask_to"]) {
+  for (const type of READ_ANOTHER_LAYER) {
     for (const off of ["at dry/wet 0", "switched off"]) {
       test(`${type} a smaller layer gives the original back ${off}`, () => {
         const own = type === "mask_to" ? draw("mask picture") : original;

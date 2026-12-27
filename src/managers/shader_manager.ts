@@ -144,6 +144,10 @@ import {
   AntialiasShader,
   type AntialiasShaderState,
 } from "../layers/shaders/antialias/antialias_shader.js";
+import {
+  RGBlendShader,
+  type RGBlendShaderState,
+} from "../layers/shaders/rgblend/rgblend_shader.js";
 
 export const subscribeToShaderUpdates = (sceneStateId: string) => {
   DataStore.getInstance().setStore(
@@ -428,6 +432,13 @@ export const subscribeToShaderUpdates = (sceneStateId: string) => {
               shaderInstance = new MovementExtractionShader(
                 sceneStateId,
                 shader as MovementExtractionShaderState,
+                sceneStateId + ".shaders",
+              );
+              break;
+            case "rgblend":
+              shaderInstance = new RGBlendShader(
+                sceneStateId,
+                shader as RGBlendShaderState,
                 sceneStateId + ".shaders",
               );
               break;
