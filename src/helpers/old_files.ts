@@ -24,6 +24,7 @@ const OF_TYPE: Record<string, Record<string, unknown>> = {
   video: OF_PICTURES,
   camera: { ...OF_PICTURES, cameraId: "" },
   bayer_dithering: { pixelSize: 1 },
+  bichromatic_split: { steps: 0, flatColors: false },
   crosses: { not: false },
   montecarlo: { not: false },
   posterize: { threshold: 0.5 },

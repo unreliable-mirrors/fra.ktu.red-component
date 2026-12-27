@@ -38,6 +38,8 @@ import {
   SAME_ONIONS,
   SEEDS,
   SHADOW_PLACES,
+  SPLIT,
+  SPLITS,
   STROBE_MODES,
   STROBE_TIMES,
   STROKES,
@@ -1300,20 +1302,49 @@ describe("outer_glow", () => {
   });
 });
 
-describe("rgblend", () => {
-  /** On the left and on the right. A half transparent layer has 128 for alpha. */
-  const isColoured = (name: string, expected: number[][], alpha = 255) => {
-    const { width, pixels } = draw(name);
-    expected.forEach((colour, side) => {
-      const i = (100 * width + (side === 0 ? 75 : 225)) * 4;
-      const all = [...colour.map((value) => (value * alpha) / 255), alpha];
-      all.forEach((value, channel) => {
-        expect(Math.abs(pixels[i + channel]! - value)).toBeLessThanOrEqual(
-          ROUNDING,
-        );
-      });
+/** On the left and on the right. A half transparent layer has 128 for alpha. */
+const isColoured = (name: string, expected: number[][], alpha = 255) => {
+  const { width, pixels } = draw(name);
+  expected.forEach((colour, side) => {
+    const i = (100 * width + (side === 0 ? 75 : 225)) * 4;
+    const all = [...colour.map((value) => (value * alpha) / 255), alpha];
+    all.forEach((value, channel) => {
+      expect(Math.abs(pixels[i + channel]! - value)).toBeLessThanOrEqual(
+        ROUNDING,
+      );
     });
-  };
+  });
+};
+
+describe("bichromatic_split", () => {
+  for (const [name, [, ...expected]] of Object.entries(SPLITS)) {
+    test(`${name} is as worked out by hand`, () => {
+      isColoured(`bichromatic_split, ${name}`, expected);
+      isColoured(`bichromatic_split, ${name}, on a layer`, expected);
+      isColoured(`bichromatic_split, ${name}, half transparent`, expected, 128);
+    });
+
+    test(`${name} at dry/wet 0 gives the original back`, () => {
+      isColoured(`bichromatic_split, ${name}, off`, SPLIT.map((colour) => [...colour]));
+    });
+  }
+
+  test("the steps can come from a modulator", () => {
+    isColoured("bichromatic_split, steps from a modulator", SPLITS["4 steps"]!.slice(1) as number[][]);
+  });
+
+  test("flat has two colours, and nothing where there was nothing", () => {
+    const { pixels } = draw("bichromatic_split-flat");
+    const found = new Set<string>();
+    for (let i = 0; i < pixels.length; i += 4) {
+      const alpha = pixels[i + 3]!;
+      if (alpha === 255 || alpha === 0) found.add(pixels.slice(i, i + 4).join());
+    }
+    expect([...found].sort()).toEqual(["0,0,0,0", "255,176,31,255", "43,27,214,255"]);
+  });
+});
+
+describe("rgblend", () => {
   const own = BLENDED.map((colour) => [...colour]);
 
   for (const [mode, expected] of Object.entries(BLENDS)) {

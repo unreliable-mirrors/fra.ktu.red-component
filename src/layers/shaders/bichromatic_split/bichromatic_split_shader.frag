@@ -5,6 +5,9 @@ uniform vec4 uLowColor;
 uniform vec4 uHighColor;
 
 uniform float uThreshold;
+/** How many levels of lightness there are, or 0 for all of them. */
+uniform float uSteps;
+uniform int uFlatColors;
 uniform vec4 uDryWet;
 
 vec3 rgb2hsv(vec3 c)
@@ -25,6 +28,23 @@ vec3 hsv2rgb(vec3 c)
     return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
 }
 
+float roundValue(float x) {
+    return x - floor(x) > 0.5 ? ceil(x) : floor(x);
+}
+
+/** The first level is black and the last one white, as in Posterize. A single one is halfway. */
+float inSteps(float light)
+{
+    if(uSteps < 1.0){
+        return light;
+    }
+    if(uSteps < 2.0){
+        return 0.5;
+    }
+    float scale = uSteps - 1.0;
+    return roundValue(light * scale) / scale;
+}
+
 void main(){
     vec4 oTex = texture2D(uTexture, vTextureCoord);
     
@@ -34,15 +54,12 @@ void main(){
     }
 
     vec3 hsv = rgb2hsv(ownColour(oTex));
-    vec3 refHsv;
+    vec3 result = hsv.z <= uThreshold ? uLowColor.rgb : uHighColor.rgb;
 
-    if(hsv.z <= uThreshold){
-        refHsv = rgb2hsv(vec3(uLowColor.rgb));
-    }else{
-        refHsv = rgb2hsv(vec3(uHighColor.rgb));
+    if(uFlatColors == 0){
+        vec3 refHsv = rgb2hsv(result);
+        result = hsv2rgb(vec3(refHsv.x, refHsv.y, inSteps(hsv.z)));
     }
-
-    vec3 result = hsv2rgb(vec3(refHsv.x, refHsv.y, hsv.z));
     vec4 tex = vec4(result * oTex.a, oTex.a);
 
     //DRY/WET

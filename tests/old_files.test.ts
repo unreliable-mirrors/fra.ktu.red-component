@@ -139,6 +139,38 @@ test("Luma Key with its one threshold cuts where it did", () => {
   });
 });
 
+describe("Bichromatic Split", () => {
+  const uniforms = (fields: object) => {
+    const { uSteps, uFlatColors } = new library.BichromaticSplitShader(
+      "scene",
+      { ...onFirstDay("bichromatic_split"), signaledFields: {}, ...fields },
+      "scene.shaders",
+    ).setupUniformValues();
+    return [uSteps!.value, uFlatColors!.value];
+  };
+
+  test("without its later fields is as before, also where nothing adds them", () => {
+    expect(uniforms({})).toEqual([0, 0]);
+  });
+
+  test("has a whole number of steps, whatever it is given", () => {
+    for (const [steps, used] of [
+      [-3, 0],
+      [0.4, 0],
+      [2.4, 2],
+      [2.6, 3],
+      [256, 256],
+      [1e300, 256],
+      [Infinity, 256],
+      [-Infinity, 0],
+      [NaN, 0],
+      [null, 0],
+    ]) {
+      expect(uniforms({ steps })).toEqual([used!, 0]);
+    }
+  });
+});
+
 test("nothing that is there is changed", () => {
   const all = (types: readonly string[]) => types.map(defaultsOf);
   const scene: any = {

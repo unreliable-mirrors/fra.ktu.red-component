@@ -276,6 +276,8 @@ export const REFERENCE_SCENES: Record<string, SceneRequest> = {
     red: 1.2,
     blue: 0.6,
   }),
+  "bichromatic_split-steps": sceneOf("bichromatic_split", { steps: 4 }),
+  "bichromatic_split-flat": sceneOf("bichromatic_split", { flatColors: true }),
   "light_split-on": sceneOf("light_split", { darken: true, lighten: true }),
   "halftone-cmyk": sceneOf("halftone", { mode: "cmyk" }),
   "halftone-transparent": sceneOf("halftone", {
@@ -385,6 +387,14 @@ export const OTHER_VALUES: Record<string, [type: string, fields: object]> = {
   "adjustment, too bright and half transparent": [
     "adjustment",
     { brightness: 3, alpha: 0.5 },
+  ],
+  "bichromatic_split, in steps": [
+    "bichromatic_split",
+    { ...FIXED.bichromatic_split, steps: 4 },
+  ],
+  "bichromatic_split, in two colours": [
+    "bichromatic_split",
+    { ...FIXED.bichromatic_split, flatColors: true },
   ],
   "light_split, on": ["light_split", { darken: true, lighten: true }],
   "light_split, inverse": [
@@ -1180,6 +1190,7 @@ const ADDED_FIELDS = [
 
 const ADDED_TO: Record<string, string[]> = {
   bayer_dithering: ["pixelSize"],
+  bichromatic_split: ["steps", "flatColors"],
   crosses: ["not"],
   luma_key: ["lowThreshold", "topThreshold"],
   montecarlo: ["not"],
@@ -1348,6 +1359,79 @@ const dualRecolours: Record<string, SceneRequest> = {
   ),
 };
 
+/** Their lightness is 0.4 on the left and 0.8 on the right. */
+const SPLIT_OWN = [
+  [102, 51, 0],
+  [51, 204, 102],
+] as const;
+const splitPicture = (alpha?: number) =>
+  asAddress(paintTwoColours([...SPLIT_OWN[0]], [...SPLIT_OWN[1]], alpha));
+/** At lightness 1 the low one is 64, 128, 255 and the high one 255, 204, 102. */
+const SPLIT_COLOURS = { lowColor: "#204080", highColor: "#ffcc66" };
+
+/**
+ * What Bichromatic Split makes of these colours on the left and on the right, worked out by hand. The low colour is a quarter
+ * as red and half as green as it is blue, and the high one 0.8 times as green and 0.4 times as blue as it is red.
+ */
+export const SPLITS: Record<
+  string,
+  [fields: object, left: number[], right: number[]]
+> = {
+  smooth: [{}, [25.5, 51, 102], [204, 163.2, 81.6]],
+  "1 step": [{ steps: 1 }, [31.9, 63.8, 127.5], [127.5, 102, 51]],
+  "2 steps": [{ steps: 2 }, [0, 0, 0], [255, 204, 102]],
+  "3 steps": [{ steps: 3 }, [31.9, 63.8, 127.5], [255, 204, 102]],
+  "4 steps": [{ steps: 4 }, [21.3, 42.5, 85], [170, 136, 68]],
+  "5 steps": [{ steps: 5 }, [31.9, 63.8, 127.5], [191.3, 153, 76.5]],
+  "steps below 0": [{ steps: -3 }, [25.5, 51, 102], [204, 163.2, 81.6]],
+  "very many steps": [{ steps: 1e30 }, [25.5, 51, 102], [204, 163.2, 81.6]],
+  // The left is rounded up to 0.5, and the right to 1: past the threshold, but they stay on their side of it.
+  "3 steps, a threshold below the level": [
+    { steps: 3, threshold: 0.45 },
+    [31.9, 63.8, 127.5],
+    [255, 204, 102],
+  ],
+  "3 steps, a threshold below the last level": [
+    { steps: 3, threshold: 0.9 },
+    [31.9, 63.8, 127.5],
+    [63.8, 127.5, 255],
+  ],
+  flat: [{ flatColors: true }, [32, 64, 128], [255, 204, 102]],
+  "flat, all high": [
+    { flatColors: true, threshold: 0.3 },
+    [255, 204, 102],
+    [255, 204, 102],
+  ],
+  "flat with steps": [
+    { flatColors: true, steps: 2 },
+    [32, 64, 128],
+    [255, 204, 102],
+  ],
+};
+/** The colours that these are tried on, left and right. */
+export const SPLIT = SPLIT_OWN;
+
+const splitOf = (fields: object, alpha?: number): SceneRequest => ({
+  layers: [{ picture: splitPicture(alpha) }],
+  shaders: [{ type: "bichromatic_split", ...SPLIT_COLOURS, ...fields }],
+});
+
+const splits: Record<string, SceneRequest> = {
+  ...Object.fromEntries(
+    Object.entries(SPLITS).flatMap(([name, [fields]]) => [
+      [`bichromatic_split, ${name}`, splitOf(fields)],
+      [`bichromatic_split, ${name}, on a layer`, onLayer(splitOf(fields))],
+      [`bichromatic_split, ${name}, half transparent`, splitOf(fields, 128)],
+      [`bichromatic_split, ${name}, off`, splitOf({ ...fields, ...OFF })],
+    ]),
+  ),
+  "bichromatic_split, steps from a modulator": {
+    ...splitOf({ steps: 0, signaledFields: { steps: "modulator.ring_1" } }),
+    opened: true,
+    modulators: [{ type: "ring", name: "ring_1", valueA: 4 }],
+  },
+};
+
 /** What gives colours below 0, above 1 and brighter than alpha, and something after it that would show them. */
 export const BEYOND: Record<string, ShaderRequest[]> = {
   "strong contrast": [{ type: "adjustment", contrast: 3 }, { type: "blur" }],
@@ -1377,6 +1461,7 @@ const USE_A_PLACE: Record<string, SceneRequest> = {
 export const PLACED_SHADERS = Object.keys(USE_A_PLACE);
 
 export const CHECK_SCENES: Record<string, SceneRequest> = {
+  ...splits,
   ...Object.fromEntries(
     Object.entries(ANCHORS).map(([name, [fields]]) => [
       `anchor: ${name}`,
