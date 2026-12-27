@@ -267,6 +267,21 @@ describe("other values", () => {
   }
 });
 
+describe("adjustment with an alpha above 1", () => {
+  const colours = () => draw("opaque colours");
+
+  test("changes nothing where all is opaque", () => {
+    expect(differing(colours(), draw("opaque colours, alpha 2"), ROUNDING)).toBe(0);
+  });
+
+  test("makes what is half transparent opaque, in its own colours", () => {
+    // Half of 8 bits, taken twice.
+    expect(
+      differing(colours(), draw("half transparent colours, alpha 2"), 2 * ROUNDING),
+    ).toBe(0);
+  });
+});
+
 describe("the next shader gets the same in floats as in 8 bits", () => {
   for (const name in BEYOND) {
     test(name, () => {

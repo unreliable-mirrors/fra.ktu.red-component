@@ -21,12 +21,11 @@ void main(){
             uContrast
         );
         rgb *= uColor.rgb;
-        tex.rgb = rgb * uBrightness;
 
-        tex.rgb *= tex.a;
+        // More than opaque doesn't exist, and must not make the colours brighter.
+        tex.a = clamp(tex.a * uColor.a, 0.0, 1.0);
+        tex.rgb = rgb * uBrightness * tex.a;
     }
-
-    tex *= uColor.a;
 
     // DRY/WET
     gl_FragColor = dryWet(oTex, tex, uDryWet);

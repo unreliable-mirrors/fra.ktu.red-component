@@ -1242,6 +1242,13 @@ export const CHECK_SCENES: Record<string, SceneRequest> = {
   ),
   ...perShader((type) => onLayer(sceneOf(type)), "on a layer"),
   "mask picture": { layers: [{ picture: MASK_PICTURE }] },
+  "opaque colours": { layers: [{ picture: COLOURS }] },
+  "opaque colours, alpha 2": sceneOf("adjustment", { alpha: 2 }, COLOURS),
+  "half transparent colours, alpha 2": sceneOf(
+    "adjustment",
+    { alpha: 2 },
+    HALF_TRANSPARENT_COLOURS,
+  ),
 
   "one colour, small": {
     layers: [{ picture: FLAT_PICTURE, scale: 0.5 }],
