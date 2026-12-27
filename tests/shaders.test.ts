@@ -23,7 +23,10 @@ import {
   SAME_ONIONS,
   SEEDS,
   SHADOW_PLACES,
+  STROBE_MODES,
+  STROBE_TIMES,
   STROKES,
+  strobeName,
 } from "./support/scenes.ts";
 
 const PICTURES = resolve(import.meta.dir, "pictures");
@@ -972,6 +975,37 @@ describe("onion_skin", () => {
       "one of them removed": 3,
       "the layer removed": 0,
     });
+  });
+});
+
+describe("strobe", () => {
+  const plain = [...draw("one colour everywhere").pixels.slice(0, 4)];
+  const FLASHES: Record<string, number[]> = {
+    colour: [255, 15, 195, 255],
+    negative: [...plain.slice(0, 3).map((value) => 255 - value), 255],
+    transparent: [0, 0, 0, 0],
+  };
+
+  for (const mode of STROBE_MODES) {
+    for (const place of ["on the scene", "on a layer"]) {
+      test(`flashes at the right times: ${mode}, ${place}`, () => {
+        for (const moment of STROBE_TIMES) {
+          const name = strobeName(mode, moment, place);
+          const { pixels } = draw(name);
+          const expected = moment[1] ? FLASHES[mode]! : plain;
+          const wrong = pixels.filter(
+            (value, i) => Math.abs(value - expected[i % 4]!) > 1,
+          );
+          expect([name, wrong.length]).toEqual([name, 0]);
+        }
+      });
+    }
+  }
+
+  test("lets the layer below show while it is transparent", () => {
+    expect(
+      differing(original, draw("strobe, transparent, above another layer"), 0),
+    ).toBe(0);
   });
 });
 

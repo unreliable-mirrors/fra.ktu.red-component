@@ -122,6 +122,10 @@ import {
   type DropShadowShaderState,
 } from "../shaders/drop_shadow/drop_shadow_shader.js";
 import {
+  StrobeShader,
+  type StrobeShaderState,
+} from "../shaders/strobe/strobe_shader.js";
+import {
   OnionSkinShader,
   type OnionSkinShaderState,
 } from "../shaders/onion_skin/onion_skin_shader.js";
@@ -413,6 +417,13 @@ export abstract class DisplayLayer extends BaseLayer {
             layer = new OnionSkinShader(
               this.sceneStateId,
               shader as OnionSkinShaderState,
+              this.sceneStateId + ".layers.!" + this._state.id + ".shaders",
+            );
+            break;
+          case "strobe":
+            layer = new StrobeShader(
+              this.sceneStateId,
+              shader as StrobeShaderState,
               this.sceneStateId + ".layers.!" + this._state.id + ".shaders",
             );
             break;

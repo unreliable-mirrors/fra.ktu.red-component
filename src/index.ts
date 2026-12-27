@@ -48,6 +48,7 @@ export type { RainbowHaloShaderState } from "./layers/shaders/rainbow_halo/rainb
 export type { MoireShaderState } from "./layers/shaders/moire/moire_shader.js";
 export type { DropShadowShaderState } from "./layers/shaders/drop_shadow/drop_shadow_shader.js";
 export type { OnionSkinShaderState } from "./layers/shaders/onion_skin/onion_skin_shader.js";
+export type { StrobeShaderState } from "./layers/shaders/strobe/strobe_shader.js";
 export { PixelateShader } from "./layers/shaders/pixelate/pixelate_shader.js";
 export { AdjustmentShader } from "./layers/shaders/adjustment/adjustment_shader.js";
 export { BlurShader } from "./layers/shaders/blur/blur_shader.js";
@@ -81,6 +82,7 @@ export { RainbowHaloShader } from "./layers/shaders/rainbow_halo/rainbow_halo_sh
 export { MoireShader } from "./layers/shaders/moire/moire_shader.js";
 export { DropShadowShader } from "./layers/shaders/drop_shadow/drop_shadow_shader.js";
 export { OnionSkinShader } from "./layers/shaders/onion_skin/onion_skin_shader.js";
+export { StrobeShader } from "./layers/shaders/strobe/strobe_shader.js";
 export type { ModulatorState } from "./modulators/imodulator.js";
 export type { LfoModulatorState } from "./modulators/lfo_modulator.js";
 export type { RingModulatorState } from "./modulators/ring_modulator.js";

@@ -126,7 +126,7 @@ const draw = async (request: SceneRequest) => {
     if (request.sameIds) nextId = firstId;
   }
   seed = request.seed ?? SEED;
-  setTime(0);
+  store.setStore(`instances.${SCENE}.elapsedTime`, (request.time ?? 0) * 1000);
   const { width, height } = application().canvas;
   const scene = emptyScene(width, height);
   const ids = request.layers.map(() => nextId++);

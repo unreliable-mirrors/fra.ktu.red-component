@@ -34,6 +34,7 @@ const FIRST_FIELDS: Record<string, string> = {
   moire: `${SHADER} detail shift size strength softness panX panY mode color`,
   drop_shadow: `${SHADER} angle distance softness strength color`,
   onion_skin: `${SHADER} copies spacing opacity falloff tint tintStrength front`,
+  strobe: `${SHADER} speed flash mode color`,
   hlines: `${SHADER} distance thickness`,
   hnoise: `${SHADER} noiseSize lineThickness strength negative`,
   hsb_blur: `${SHADER} hueRadius saturationRadius lightnessRadius ignoreAlpha`,

@@ -129,6 +129,10 @@ import {
   type DropShadowShaderState,
 } from "../layers/shaders/drop_shadow/drop_shadow_shader.js";
 import {
+  StrobeShader,
+  type StrobeShaderState,
+} from "../layers/shaders/strobe/strobe_shader.js";
+import {
   OnionSkinShader,
   type OnionSkinShaderState,
 } from "../layers/shaders/onion_skin/onion_skin_shader.js";
@@ -395,6 +399,13 @@ export const subscribeToShaderUpdates = (sceneStateId: string) => {
               shaderInstance = new OnionSkinShader(
                 sceneStateId,
                 shader as OnionSkinShaderState,
+                sceneStateId + ".shaders",
+              );
+              break;
+            case "strobe":
+              shaderInstance = new StrobeShader(
+                sceneStateId,
+                shader as StrobeShaderState,
                 sceneStateId + ".shaders",
               );
               break;

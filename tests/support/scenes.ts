@@ -51,6 +51,9 @@ const FIXED: Record<string, object> = {
   recolour: { toColor: "#ff0fc3" },
 };
 
+/** For what does nothing at the start of a scene: a time in seconds when it does. */
+const TIMES: Record<string, number> = { strobe: 0.3 };
+
 const OFF = { redDryWet: 0, greenDryWet: 0, blueDryWet: 0, alphaDryWet: 0 };
 
 const HALF_ON = {
@@ -77,10 +80,11 @@ const sceneOf = (
   if (type.startsWith("mask_")) {
     shader.layer = 1;
   }
-  return { layers, shaders: [shader] };
+  return { layers, shaders: [shader], time: TIMES[type] };
 };
 
-const onLayer = ({ layers, shaders }: SceneRequest): SceneRequest => ({
+const onLayer = ({ layers, shaders, ...rest }: SceneRequest): SceneRequest => ({
+  ...rest,
   layers: layers.map((layer, i) => (i === 0 ? { ...layer, shaders } : layer)),
 });
 
@@ -178,6 +182,15 @@ export const REFERENCE_SCENES: Record<string, SceneRequest> = {
     tintStrength: 0.7,
     front: true,
   }),
+  "strobe-colour": sceneOf("strobe", { color: "#ff0fc3", redDryWet: 0.7 }),
+  "strobe-negative": sceneOf("strobe", { mode: "negative" }),
+  "strobe-transparent": sceneOf("strobe", {
+    mode: "transparent",
+    alphaDryWet: 0.5,
+    redDryWet: 0.5,
+    greenDryWet: 0.5,
+    blueDryWet: 0.5,
+  }),
 };
 
 /** Settings that make a shader treat colours in another way than its default values do. */
@@ -228,6 +241,9 @@ export const OTHER_VALUES: Record<string, [type: string, fields: object]> = {
     { mode: "transparent", strength: 0.5, softness: 0.5 },
   ],
   "moire, displace": ["moire", { mode: "displace" }],
+  "strobe, pink": ["strobe", { color: "#ff0fc3" }],
+  "strobe, negative": ["strobe", { mode: "negative" }],
+  "strobe, transparent": ["strobe", { mode: "transparent" }],
 };
 
 /** The colours, as they are and half transparent. */
@@ -336,28 +352,34 @@ const ROOM: ShaderRequest = {
 /** On a small layer, or on the whole scene with that layer in it: with room for a stroke, and without. */
 const withRoom = (type: string): Record<string, SceneRequest> => {
   const fields = { ...KEEP_ONE_COLOUR[type], ...GRIDS[type] };
-  const { layers, shaders } = sceneOf(type, fields);
+  const { layers, shaders, time } = sceneOf(type, fields);
   const small = layers.map((layer, i) =>
     i === 0 ? { ...layer, scale: 0.5 } : layer,
   );
   const both = [...shaders!, ROOM];
   return {
-    [`${type}, small, on the layer`]: onLayer({ layers: small, shaders }),
+    [`${type}, small, on the layer`]: onLayer({
+      layers: small,
+      shaders,
+      time,
+    }),
     [`${type}, small, on the layer, then room`]: onLayer({
       layers: small,
       shaders: both,
+      time,
     }),
-    [`${type}, small, on the scene`]: { layers: small, shaders },
+    [`${type}, small, on the scene`]: { layers: small, shaders, time },
     [`${type}, small, on the scene, then room`]: {
       layers: small,
       shaders: both,
+      time,
     },
   };
 };
 
 /** A layer that goes beyond the scene to the left and above: with room for a shadow, and without. */
 const beyondTheScene = (type: string): Record<string, SceneRequest> => {
-  const { layers, shaders } = sceneOf(type, {
+  const { layers, shaders, time } = sceneOf(type, {
     ...KEEP_ONE_COLOUR[type],
     ...GRIDS[type],
   });
@@ -365,6 +387,7 @@ const beyondTheScene = (type: string): Record<string, SceneRequest> => {
   const large = { ...first!, panX: 0.4, panY: 0.3 };
   const on = (shaders: ShaderRequest[]): SceneRequest => ({
     layers: [{ ...large, shaders }, ...others],
+    time,
   });
   return {
     [`${type}, beyond the scene`]: on(shaders!),
@@ -647,6 +670,49 @@ export const SAME_ONIONS: Record<string, SceneRequest> = {
     ],
   }),
 };
+
+/** What a strobe does with one colour at these times, in seconds, and whether that is a flash. */
+export const STROBE_TIMES: [time: number, flashes: boolean, fields: object][] = [
+  // Two flashes per second, each a quarter of a second long.
+  [0, false, {}],
+  [0.24, false, {}],
+  [0.25, true, {}],
+  [0.49, true, {}],
+  [0.5, false, {}],
+  [0.76, true, {}],
+  [7.2, false, {}],
+  [7.4, true, {}],
+  // Back again.
+  [0.1, false, {}],
+  // The times of frames 9, 10 and 15 of an export.
+  [9 / 30, true, { speed: 3 }],
+  [10 / 30, false, { speed: 3 }],
+  [15 / 30, true, { speed: 3 }],
+  [0.39, false, { flash: 0.2 }],
+  [0.41, true, { flash: 0.2 }],
+  [0.49, false, { flash: 0 }],
+  [0, true, { flash: 1 }],
+  [9.9, false, { speed: 0 }],
+];
+export const STROBE_MODES = ["colour", "negative", "transparent"];
+export const strobeName = (
+  mode: string,
+  [time, , fields]: (typeof STROBE_TIMES)[number],
+  place: string,
+) => `strobe, ${mode}, ${place}, at ${time} s with ${JSON.stringify(fields)}`;
+const strobes = Object.fromEntries(
+  STROBE_MODES.flatMap((mode) =>
+    STROBE_TIMES.flatMap((moment): [string, SceneRequest][] => {
+      const [time, , fields] = moment;
+      const all = { mode, color: "#ff0fc3", ...fields };
+      const scene = { ...sceneOf("strobe", all, FLAT_PICTURE), time };
+      return [
+        [strobeName(mode, moment, "on the scene"), scene],
+        [strobeName(mode, moment, "on a layer"), onLayer(scene)],
+      ];
+    }),
+  ),
+);
 
 /** The upper one covers the middle of the lower one. */
 const twoLayers = (
@@ -987,6 +1053,14 @@ export const CHECK_SCENES: Record<string, SceneRequest> = {
     ONION,
     { ...SHADOW, angle: 90, distance: 50 },
   ]),
+  ...strobes,
+  "strobe, transparent, above another layer": {
+    layers: [
+      { picture: TEST_PICTURE },
+      ...onLayer(sceneOf("strobe", { mode: "transparent" }, FLAT_PICTURE)).layers,
+    ],
+    time: TIMES.strobe,
+  },
   "halftone of greys": halftone(MASK_PICTURE),
   "halftone of greys, soft": halftone(MASK_PICTURE, {}, { softness: 1 }),
   "halftone of greys, cmyk": halftone(MASK_PICTURE, {}, { mode: "cmyk" }),

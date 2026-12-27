@@ -35,6 +35,8 @@ export type SceneRequest = {
   modulators?: ModulatorRequest[];
   /** What the noise begins with, from 0 to 1, instead of what it is for the other scenes. */
   seed?: number;
+  /** The time in the scene, in seconds, instead of its start. */
+  time?: number;
   /** This one was open before, and this scene takes its place. */
   over?: SceneRequest;
   /** Its things have the ids of those that were open before. */
