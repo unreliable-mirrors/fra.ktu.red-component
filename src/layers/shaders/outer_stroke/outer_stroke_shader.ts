@@ -90,10 +90,7 @@ export class OuterStrokeShader extends ShaderLayer {
     const { canvas } = DataStore.getInstance().getStore(
       "application",
     ) as Application;
-    const { minX, minY, maxX, maxY } = this.getDrawn().getFastGlobalBounds(
-      true,
-      this.bounds,
-    );
+    const { minX, minY, maxX, maxY } = this.getBounds(this.bounds);
     const coversScene =
       minX <= 0 && minY <= 0 && maxX >= canvas.width && maxY >= canvas.height;
     return coversScene

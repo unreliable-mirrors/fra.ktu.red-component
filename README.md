@@ -50,6 +50,18 @@ Drop Shadow needs that. They ask for it through `padding`, and `helpers/room.ts`
 `BlurredAlpha` gives the shape of the picture, blurred as far as you like at little cost, for whatever lies around it.
 See Drop Shadow.
 
+### Earlier pictures
+
+A shader that shows something of a moment ago has `EarlierPictures` in `helpers/earlier_pictures.ts`, see Onion Skin. `keep`,
+called in each drawing, copies what the shader gets every so many steps of 1/30 second of the scene's time, and `get`
+gives those that were made before this step, with their places in the scene. How often the scene is drawn changes nothing.
+
+- They are gone when time jumps back, and when the scene gets another size. Call `clear` while the shader is hidden, and
+  `destroy` in `unbind`.
+- If the layer can be elsewhere by now, `setReach` in `helpers/reach.ts` says where the shader draws, or it would be cut off.
+- **An app that draws a scene from its start while it also shows it,** such as for an export, calls
+  `const end = keepPicturesApart(sceneStateId)` before, and `end()` after. The pictures of what is shown wait meanwhile.
+
 ### Noise
 
 `randomAt(place)` in `noise.frag` gives three random numbers for a pixel, a cell or a line, and others whenever `uTime`

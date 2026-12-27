@@ -1,5 +1,6 @@
 import { Application, Graphics, Sprite } from "pixi.js";
 import { isInstanceOf } from "../../helpers/instances.js";
+import { setFilters } from "../../helpers/reach.js";
 import { BaseLayer } from "../base_layer.js";
 import type { LayerState } from "../ilayer.js";
 import {
@@ -120,6 +121,13 @@ import {
   DropShadowShader,
   type DropShadowShaderState,
 } from "../shaders/drop_shadow/drop_shadow_shader.js";
+import {
+  OnionSkinShader,
+  type OnionSkinShaderState,
+} from "../shaders/onion_skin/onion_skin_shader.js";
+
+/** Too small to be seen. */
+const SMALLEST_SCALE = 1e-6;
 
 export type DisplayLayerState = LayerState & {
   shaders: ShaderLayerState[];
@@ -165,6 +173,11 @@ export abstract class DisplayLayer extends BaseLayer {
 
   repaint(): void {
     this.innerRepaint();
+    // At size 0 PixiJS wouldn't draw the copies either that an Onion Skin left of when it was larger.
+    if (this.mainSprite?.filterArea) {
+      this.mainSprite.scale.x ||= SMALLEST_SCALE;
+      this.mainSprite.scale.y ||= SMALLEST_SCALE;
+    }
   }
 
   reshader(): void {
@@ -396,6 +409,13 @@ export abstract class DisplayLayer extends BaseLayer {
               this.sceneStateId + ".layers.!" + this._state.id + ".shaders",
             );
             break;
+          case "onion_skin":
+            layer = new OnionSkinShader(
+              this.sceneStateId,
+              shader as OnionSkinShaderState,
+              this.sceneStateId + ".layers.!" + this._state.id + ".shaders",
+            );
+            break;
           default:
             layer = new PixelateShader(
               this.sceneStateId,
@@ -426,7 +446,7 @@ export abstract class DisplayLayer extends BaseLayer {
     if (!this.mainSprite || this.mainSprite.destroyed) {
       return;
     }
-    this.mainSprite.filters = this.shaders.map((s) => s.shader);
+    setFilters(this.mainSprite, this.shaders.map((s) => s.shader));
   }
 
   bind(): void {

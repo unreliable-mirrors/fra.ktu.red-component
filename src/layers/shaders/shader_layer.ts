@@ -7,6 +7,7 @@ import {
   Graphics,
   Matrix,
   Point,
+  Rectangle,
   type RenderSurface,
   Sprite,
   type Texture,
@@ -21,6 +22,7 @@ import type { DisplayLayer } from "../display/display_layer.js";
 import vertex from "./defaultFilter.vert?raw";
 import place from "./place.frag?raw";
 import premultiplied from "./premultiplied.frag?raw";
+import { addReach, filtersOf } from "../../helpers/reach.js";
 import { getSignal } from "../../helpers/signals.js";
 
 export type ShaderLayerState = LayerState & {
@@ -47,6 +49,8 @@ export abstract class ShaderLayer extends BaseLayer {
   uniforms!: UniformGroup;
   /** Where the picture that the shader gets begins, as a place in the scene. */
   protected start = new Point();
+  /** Where the shader draws, in the scene. All that it gets is in there. */
+  protected drawnPlace = new Rectangle();
 
   static getDefaultState(sceneStateId: string): ShaderLayerState {
     return {
@@ -123,6 +127,15 @@ export abstract class ShaderLayer extends BaseLayer {
     );
   }
 
+  /** Where what the shader is on is in the scene, with what the shaders before it draw elsewhere. */
+  protected getBounds(bounds: Bounds): Bounds {
+    const drawn = this.getDrawn();
+    drawn.getFastGlobalBounds(true, bounds);
+    const filters = filtersOf(drawn);
+    addReach(filters.slice(0, filters.indexOf(this.shader)), bounds);
+    return bounds;
+  }
+
   /** Finds out where in the picture that it gets the layer or the scene is. */
   protected place(filterManager: FilterSystem, input: Texture): void {
     const { tx, ty } = filterManager.calculateSpriteMatrix(
@@ -145,36 +158,41 @@ export abstract class ShaderLayer extends BaseLayer {
       uOrigin.set(-tx, -ty);
     }
 
-    // The room that this shader and those after it need around the picture isn't part of what it is on.
-    const filters = [drawn.filters ?? []].flat() as Filter[];
-    const after = filters
-      .slice(filters.indexOf(this.shader) + 1)
-      .reduce((sum, { padding }) => sum + padding, 0);
+    const filters = filtersOf(drawn);
+    const index = filters.indexOf(this.shader);
+    const roomOf = (filters: Filter[]) =>
+      filters.reduce((sum, { padding }) => sum + padding, 0);
+    const before = roomOf(filters.slice(0, index));
+    const own = this.shader.padding;
+    const after = roomOf(filters.slice(index + 1));
     const { width, height } = input.frame;
-    // But what is beyond the edges of the scene is, and a Drop Shadow after this one lets it cast a shadow into the scene.
-    const scene = (DataStore.getInstance().getStore("application") as Application)
-      .canvas;
-    const { minX, minY, maxX, maxY } = drawn.getFastGlobalBounds(
-      true,
-      drawnBounds,
-    );
-    const free = (beyond: number) =>
-      Math.min(Math.max(after - Math.ceil(beyond - ROUNDING), 0), after);
-    const left = free(-minX);
-    const top = free(-minY);
+
+    // Whole pixels, counted from where the picture begins.
+    const { minX, minY, maxX, maxY } = this.getBounds(drawnBounds);
+    const left = Math.floor(minX + ROUNDING) - tx;
+    const top = Math.floor(minY + ROUNDING) - ty;
+    const right = Math.ceil(maxX - ROUNDING) - tx;
+    const bottom = Math.ceil(maxY - ROUNDING) - ty;
+
+    // The room that those after it need around the picture isn't part of what it is on. But what is beyond the edges of the
+    // scene is, and a Drop Shadow after this one lets it cast a shadow into the scene.
+    const drawnLeft = Math.max(left - before - own, 0);
+    const drawnTop = Math.max(top - before - own, 0);
     uDrawn.set([
-      left,
-      top,
-      width - left - free(maxX - scene.width),
-      height - top - free(maxY - scene.height),
+      drawnLeft,
+      drawnTop,
+      Math.max(Math.min(right + before + own, width) - drawnLeft, 0),
+      Math.max(Math.min(bottom + before + own, height) - drawnTop, 0),
     ]);
-    const around = after + this.shader.padding + 0.5;
+    this.drawnPlace.set(tx + uDrawn[0]!, ty + uDrawn[1]!, uDrawn[2]!, uDrawn[3]!);
+
+    const inside = own + after;
     const { width: textureWidth, height: textureHeight } = input.source;
     uArea.set([
-      around / textureWidth,
-      around / textureHeight,
-      (width - around) / textureWidth,
-      (height - around) / textureHeight,
+      (Math.max(left - before, inside) + 0.5) / textureWidth,
+      (Math.max(top - before, inside) + 0.5) / textureHeight,
+      (Math.min(right + before, width - inside) - 0.5) / textureWidth,
+      (Math.min(bottom + before, height - inside) - 0.5) / textureHeight,
     ]);
   }
 

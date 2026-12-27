@@ -1,5 +1,6 @@
 import type { Application } from "pixi.js";
 import { isInstanceOf } from "../helpers/instances.js";
+import { setFilters } from "../helpers/reach.js";
 import { countRoomAroundLayers } from "../helpers/room.js";
 import { DataStore } from "../ktu/ui/core/data_store.js";
 import { EventDispatcher } from "../ktu/ui/core/event_dispatcher.js";
@@ -127,6 +128,10 @@ import {
   DropShadowShader,
   type DropShadowShaderState,
 } from "../layers/shaders/drop_shadow/drop_shadow_shader.js";
+import {
+  OnionSkinShader,
+  type OnionSkinShaderState,
+} from "../layers/shaders/onion_skin/onion_skin_shader.js";
 
 export const subscribeToShaderUpdates = (sceneStateId: string) => {
   DataStore.getInstance().setStore(
@@ -386,6 +391,13 @@ export const subscribeToShaderUpdates = (sceneStateId: string) => {
                 sceneStateId + ".shaders",
               );
               break;
+            case "onion_skin":
+              shaderInstance = new OnionSkinShader(
+                sceneStateId,
+                shader as OnionSkinShaderState,
+                sceneStateId + ".shaders",
+              );
+              break;
             default:
               shaderInstance = new PixelateShader(
                 sceneStateId,
@@ -425,7 +437,7 @@ export const subscribeToShaderUpdates = (sceneStateId: string) => {
       );
 
       countRoomAroundLayers(application.stage);
-      application.stage.filters = shaders.map((s) => s.shader);
+      setFilters(application.stage, shaders.map((s) => s.shader));
     },
   );
 };

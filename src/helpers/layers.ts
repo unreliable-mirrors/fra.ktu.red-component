@@ -31,7 +31,8 @@ export type ShaderType =
   | "halftone"
   | "rainbow_halo"
   | "moire"
-  | "drop_shadow";
+  | "drop_shadow"
+  | "onion_skin";
 export type ModulatorType = "lfo" | "random" | "ring" | "compressor";
 
 export const AVAILABLE_LAYERS: LayerType[] = ["background", "video", "camera"];
@@ -68,6 +69,7 @@ export const AVAILABLE_SHADERS: ShaderType[] = [
   "rainbow_halo",
   "moire",
   "drop_shadow",
+  "onion_skin",
 ];
 export const AVAILABLE_MODULATORS: ModulatorType[] = [
   "lfo",
@@ -104,6 +106,7 @@ export const CATEGORIZED_SHADERS: Record<string, ShaderType[]> = {
     "halftone",
     "rainbow_halo",
     "moire",
+    "onion_skin",
   ],
   keying: ["chroma", "luma_key", "mask_to", "mask_from"],
 };

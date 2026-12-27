@@ -1,5 +1,10 @@
 import { AVAILABLE_SHADERS } from "../../dist/index.js";
-import type { LayerRequest, SceneRequest, ShaderRequest } from "./browser.ts";
+import type {
+  LayerRequest,
+  Moment,
+  SceneRequest,
+  ShaderRequest,
+} from "./browser.ts";
 import {
   paintColours,
   paintDisc,
@@ -84,6 +89,31 @@ const perShader = (scene: (type: string) => SceneRequest, name: string) =>
     AVAILABLE_SHADERS.map((type) => [`${type} ${name}`, scene(type)]),
   );
 
+/** A small layer that turns and grows on its way, for 25 steps. */
+function onionSkinPath(fields: object = {}): SceneRequest {
+  const way = (time: number): Moment => ({
+    time,
+    layers: [
+      {
+        panX: 0.2 + 0.024 * time,
+        panY: 0.3 + 0.0006 * time * time,
+        scale: 0.3 + 0.006 * time,
+        rotation: 0.02 * time,
+      },
+    ],
+  });
+  return {
+    layers: [
+      {
+        picture: TEST_PICTURE,
+        ...way(0).layers![0],
+        shaders: [{ type: "onion_skin", ...fields }],
+      },
+    ],
+    moments: Array.from({ length: 26 }, (_, time) => way(time)),
+  };
+}
+
 /** Each of these has a picture in `pictures/`. */
 export const REFERENCE_SCENES: Record<string, SceneRequest> = {
   original: { layers: [{ picture: TEST_PICTURE }] },
@@ -137,6 +167,16 @@ export const REFERENCE_SCENES: Record<string, SceneRequest> = {
     softness: 0,
     strength: 1,
     color: "#ff0fc3",
+  }),
+  "onion_skin-moved": onionSkinPath(),
+  "onion_skin-front": onionSkinPath({
+    copies: 3,
+    spacing: 8,
+    opacity: 0.8,
+    falloff: 0.5,
+    tint: "#0fff8b",
+    tintStrength: 0.7,
+    front: true,
   }),
 };
 
@@ -507,6 +547,107 @@ export const SHADOW_PLACES: Record<string, [x: number, y: number, fields: object
 const FAR_SHADOW = { distance: 60 * Math.SQRT2 };
 const SMALL_FLAT: LayerRequest = { picture: FLAT_PICTURE, scale: 0.5 };
 
+/** Two copies that are 10 steps apart, and equally strong. */
+const ONION = {
+  type: "onion_skin",
+  copies: 2,
+  spacing: 10,
+  opacity: 0.5,
+  falloff: 0,
+};
+/** 60 pixels wide and 40 high. Its middle is this far from the left and from above. */
+const smallAt = (x: number, y = 100, scale = 0.2) => ({
+  scale,
+  panX: x / 300,
+  panY: y / 200,
+});
+/** It is there at the steps 0, 10 and 20, and what is seen is step 25. */
+const ONION_WAY = [40, 110, 180, 250];
+const onionMoments = (places = ONION_WAY.map((x) => smallAt(x))): Moment[] =>
+  places.map((layer, i) => ({ time: [0, 10, 20, 25][i]!, layers: [layer] }));
+
+const onionSkin = (
+  shaders: ShaderRequest[],
+  scene: Partial<SceneRequest> = {},
+): SceneRequest => ({
+  layers: [{ picture: FLAT_PICTURE, ...smallAt(40), shaders }],
+  moments: onionMoments(),
+  ...scene,
+});
+
+const WITHOUT_ONION: Record<string, SceneRequest> = {
+  "onion_skin, time jumps back": onionSkin([ONION], {
+    moments: [...onionMoments(), { time: 3, layers: [smallAt(250)] }],
+  }),
+  "onion_skin, hidden and shown again": onionSkin([ONION], {
+    moments: [
+      ...onionMoments(),
+      { time: 25, layers: [{ visible: false }] },
+      { time: 26, layers: [{ visible: true }] },
+    ],
+  }),
+  "onion_skin, in an export that just began": onionSkin([ONION], {
+    moments: [...onionMoments(), { time: 26, apart: "begins" }],
+  }),
+};
+
+/** All of these look the same. */
+export const SAME_ONIONS: Record<string, SceneRequest> = {
+  "on the scene": {
+    layers: [{ picture: FLAT_PICTURE, ...smallAt(40) }],
+    shaders: [ONION],
+    moments: onionMoments(),
+  },
+  "under a shader on the scene": onionSkin([ONION], {
+    shaders: [{ type: "adjustment" }],
+  }),
+  "before a shader": onionSkin([ONION, { type: "adjustment" }]),
+  "after a shader": onionSkin([{ type: "adjustment" }, ONION]),
+  "before one that needs room": onionSkin([ONION, ROOM]),
+  "after one that needs room": onionSkin([ROOM, ONION]),
+  "beside one that never has a copy": onionSkin([
+    { ...ONION, spacing: 1000, opacity: 0 },
+    ONION,
+  ]),
+  "drawn many times": onionSkin([ONION], {
+    moments: [0, 0.4, 5, 10, 10.6, 15, 20, 20.9, 23, 25, 25.5].map((time) => ({
+      time,
+      layers: [
+        smallAt(ONION_WAY[[10, 20, 23].filter((from) => time >= from).length]!),
+      ],
+    })),
+  }),
+  "edited while time stands still": onionSkin([ONION], {
+    moments: [
+      { time: 0, layers: [smallAt(200)] },
+      { time: 10, layers: [smallAt(200)] },
+      { time: 10, layers: [smallAt(110)] },
+      { time: 20, layers: [smallAt(40)] },
+      { time: 20, layers: [smallAt(180)] },
+      { time: 25, layers: [smallAt(200)] },
+      { time: 25, layers: [smallAt(250)] },
+    ],
+  }),
+  "after an export": onionSkin([ONION], {
+    moments: [
+      ...onionMoments(),
+      { time: 0, layers: [smallAt(150)], apart: "begins" },
+      { time: 10, layers: [smallAt(200)] },
+      { time: 25, layers: [smallAt(250)], apart: "ends" },
+    ],
+  }),
+  // The one from step 30 is still seen. Those that were due at 10 and 20 are gone.
+  "after steps that weren't drawn": onionSkin([ONION], {
+    moments: [
+      { time: 0, layers: [smallAt(200)] },
+      { time: 9, layers: [smallAt(200)] },
+      { time: 33, layers: [smallAt(110)] },
+      { time: 42, layers: [smallAt(180)] },
+      { time: 49, layers: [smallAt(250)] },
+    ],
+  }),
+};
+
 /** The upper one covers the middle of the lower one. */
 const twoLayers = (
   lower: Partial<LayerRequest> = {},
@@ -801,6 +942,51 @@ export const CHECK_SCENES: Record<string, SceneRequest> = {
     [{ type: "adjustment" }],
   ),
   ...Object.assign({}, ...AVAILABLE_SHADERS.map(beyondTheScene)),
+  "a small layer on the right": {
+    layers: [{ picture: FLAT_PICTURE, ...smallAt(250) }],
+  },
+  ...WITHOUT_ONION,
+  "onion_skin on a layer that moves": onionSkin([ONION]),
+  ...Object.fromEntries(
+    Object.entries(SAME_ONIONS).map(([name, scene]) => [
+      `onion_skin ${name}`,
+      scene,
+    ]),
+  ),
+  "onion_skin that fades": onionSkin([{ ...ONION, falloff: 1 }]),
+  "onion_skin in front": onionSkin(
+    [{ ...ONION, front: true, tint: "#0000ff", tintStrength: 1 }],
+    {
+      moments: onionMoments([smallAt(40), smallAt(110), smallAt(250), smallAt(250)]),
+    },
+  ),
+  "onion_skin with a tint": onionSkin([
+    { ...ONION, opacity: 1, tint: "#0000ff", tintStrength: 1 },
+  ]),
+  // At 40 it is half outside, then larger, then gone. The last one is at the top.
+  "onion_skin of a layer that leaves the scene": onionSkin([ONION], {
+    moments: onionMoments([
+      smallAt(0),
+      smallAt(150, 100, 0.4),
+      smallAt(400),
+      smallAt(250, 0),
+    ]),
+  }),
+  "onion_skin of a layer that shrinks to nothing": onionSkin([ONION], {
+    moments: onionMoments([
+      smallAt(40),
+      smallAt(110),
+      smallAt(180),
+      smallAt(250, 100, 0),
+    ]),
+  }),
+  "onion_skin of a layer outside": onionSkin([ONION], {
+    moments: onionMoments([smallAt(40), smallAt(110), smallAt(180), smallAt(400)]),
+  }),
+  "drop_shadow after onion_skin": onionSkin([
+    ONION,
+    { ...SHADOW, angle: 90, distance: 50 },
+  ]),
   "halftone of greys": halftone(MASK_PICTURE),
   "halftone of greys, soft": halftone(MASK_PICTURE, {}, { softness: 1 }),
   "halftone of greys, cmyk": halftone(MASK_PICTURE, {}, { mode: "cmyk" }),

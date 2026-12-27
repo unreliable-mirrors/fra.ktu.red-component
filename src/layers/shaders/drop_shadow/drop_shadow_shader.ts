@@ -114,10 +114,7 @@ export class DropShadowShader extends ShaderLayer {
     const { canvas } = DataStore.getInstance().getStore(
       "application",
     ) as Application;
-    const { minX, minY, maxX, maxY } = this.getDrawn().getFastGlobalBounds(
-      true,
-      bounds,
-    );
+    const { minX, minY, maxX, maxY } = this.getBounds(bounds);
     const most = Math.max(
       Math.abs(minX),
       Math.abs(minY),

@@ -49,8 +49,20 @@ export type SceneRequest = {
   startsSlowly?: boolean;
   /** Then the removed layers come back, as when that is undone. */
   broughtBack?: boolean;
+  /** Then time goes on. The last one is what is seen. */
+  moments?: Moment[];
   /** At the end the masks lose their layer: by undoing the choice, or by choosing none. */
   unchosen?: "undone" | "none";
+};
+
+export type Moment = {
+  /** In steps of 1/30 second. It can be between two. */
+  time: number;
+  /** What changes in each layer and in each shader on the scene. */
+  layers?: Partial<LayerRequest>[];
+  shaders?: object[];
+  /** An export begins or ends, before this is drawn. */
+  apart?: "begins" | "ends";
 };
 
 /** `picture` is the scene with its transparency, and `screen` what the viewer shows. */
@@ -104,6 +116,8 @@ export const drawScenes = async <Name extends string>(
   drawings: Record<Name, Drawing>;
   /** What becomes of a layer with a camera, after each step. */
   cameras: Awaited<ReturnType<Page["chooseCameras"]>>;
+  /** How many textures were made and not let go of again, after each step. */
+  textures: Awaited<ReturnType<Page["countTextures"]>>;
   /** How many videos are loaded, play and are shown, after each step. */
   videos: Awaited<ReturnType<Page["replaceVideos"]>>;
   errors: string[];
@@ -151,6 +165,11 @@ export const drawScenes = async <Name extends string>(
         ...rest,
       };
     }
+    drawing = "textures";
+    const textures = await page.evaluate(
+      (picture) => ((globalThis as any).tests as Page).countTextures(picture),
+      asAddress("image/png", "../pictures/original.png"),
+    );
     drawing = "videos";
     const videos = await page.evaluate(
       (clip, picture) =>
@@ -162,7 +181,7 @@ export const drawScenes = async <Name extends string>(
     const cameras = await page.evaluate(() =>
       ((globalThis as any).tests as Page).chooseCameras(),
     );
-    return { drawings, cameras, videos, errors };
+    return { drawings, cameras, textures, videos, errors };
   } finally {
     await browser.close();
   }

@@ -1,7 +1,7 @@
 // Runs in the browser: one viewer, which is given one scene after the other.
 import { Assets, Rectangle, Ticker, type Application } from "pixi.js";
 import * as library from "../../dist/index.js";
-import type { SceneRequest } from "./browser.ts";
+import type { Moment, SceneRequest } from "./browser.ts";
 
 const SCENE = "scene";
 const store = library.DataStore.getInstance();
@@ -60,6 +60,9 @@ const application = (): Application => store.getStore("application");
 const showFrame = () => Ticker.shared.update((now += 20));
 const showFrames = () => [1, 2, 3].forEach(showFrame);
 
+const setTime = (steps: number) =>
+  store.setStore(`instances.${SCENE}.elapsedTime`, (steps * 1000) / 30);
+
 const layers = () => store.getStore(`instances.${SCENE}.layers`) as any[];
 const hasPicture = (layer: any): boolean =>
   !layer._state.imageHash || layer.mainSprite?.texture?.width > 1;
@@ -104,6 +107,18 @@ const start = async (width: number, height: number) => {
   store.setStore(`instances.${SCENE}.elapsedTime`, 0);
 };
 
+const showMoment = (
+  scene: ReturnType<typeof emptyScene>,
+  { time, layers = [], shaders = [] }: Moment,
+) => {
+  setTime(time);
+  layers.forEach((fields, i) => Object.assign(scene.layers[i], fields));
+  shaders.forEach((fields, i) => Object.assign(scene.shaders[i], fields));
+  store.touchIds(`${SCENE}.layers`);
+  store.touchIds(`${SCENE}.shaders`);
+  showFrame();
+};
+
 const draw = async (request: SceneRequest) => {
   if (request.over) {
     const firstId = nextId;
@@ -111,6 +126,7 @@ const draw = async (request: SceneRequest) => {
     if (request.sameIds) nextId = firstId;
   }
   seed = request.seed ?? SEED;
+  setTime(0);
   const { width, height } = application().canvas;
   const scene = emptyScene(width, height);
   const ids = request.layers.map(() => nextId++);
@@ -235,6 +251,13 @@ const draw = async (request: SceneRequest) => {
     store.touchIds(`${SCENE}.layers`);
   }
 
+  let endApart = () => {};
+  for (const moment of request.moments ?? []) {
+    if (moment.apart === "begins") endApart = library.keepPicturesApart(SCENE);
+    if (moment.apart === "ends") endApart();
+    showMoment(scene, moment);
+  }
+
   // The viewer draws each frame over the last one, so this one starts from nothing.
   application().renderer.clear({ clear: true });
   showFrame();
@@ -250,6 +273,7 @@ const draw = async (request: SceneRequest) => {
     resolution: 1,
     clearColor: [0, 0, 0, 0],
   });
+  endApart();
   return {
     width,
     height,
@@ -266,6 +290,84 @@ const draw = async (request: SceneRequest) => {
     pixels: base64(pixels),
     screen: base64(context.getImageData(0, 0, width, height).data),
   };
+};
+
+/** Of a scene with Onion Skins that keep three pictures each, after each step. */
+const countTextures = async (picture: string) => {
+  let count = 0;
+  const { gl } = application().renderer as any;
+  const { createTexture, deleteTexture } = gl;
+  gl.createTexture = () => (count++, createTexture.call(gl));
+  gl.deleteTexture = (texture: WebGLTexture) => {
+    count--;
+    deleteTexture.call(gl, texture);
+  };
+
+  const { width, height } = application().canvas;
+  const onionSkin = () => ({
+    ...defaultsOf("onion_skin"),
+    id: nextId++,
+    copies: 2,
+    spacing: 1,
+  });
+  const scene = {
+    ...emptyScene(width, height),
+    assets: { [picture]: picture },
+    layers: [{ ...defaultsOf("video"), id: nextId++, imageHash: picture }],
+  };
+  // PixiJS keeps a few textures for all shaders, and those are there after this.
+  scene.layers[0].shaders = [onionSkin(), onionSkin()];
+  const update = () => {
+    store.touch(`${SCENE}.shaders`);
+    store.touchIds(`${SCENE}.shaders`);
+    store.touchIds(`${SCENE}.layers`);
+  };
+  let time = 0;
+  const play = () => {
+    for (let i = 0; i < 6; i++) {
+      setTime(++time);
+      showFrame();
+    }
+  };
+  store.setStore(SCENE, scene);
+  await until("the picture", () => {
+    showFrame();
+    return layers().every(hasPicture);
+  });
+  play();
+  scene.layers[0].shaders = [];
+  update();
+  play();
+  count = 0;
+
+  const seen: Record<string, number> = {};
+  const step = (name: string, change: () => void) => {
+    change();
+    update();
+    play();
+    seen[name] = count;
+  };
+  const [first, second] = [onionSkin(), onionSkin()];
+  step("one", () => (scene.layers[0].shaders = [first]));
+  step("two on the same layer", () => (scene.layers[0].shaders = [first, second]));
+  step("one of them hidden", () => (second.visible = false));
+  step("shown again", () => (second.visible = true));
+  step("one of them with fewer copies", () => (second.copies = 1));
+  step("the layer hidden", () => (scene.layers[0].visible = false));
+  step("the layer shown again", () => (scene.layers[0].visible = true));
+  let end = () => {};
+  step("during an export", () => (end = library.keepPicturesApart(SCENE)));
+  step("after the export", () => end());
+  step("time jumps back, and a moment later", () => (time = 0));
+  step("one of them removed", () => (scene.layers[0].shaders = [first]));
+  store.setStore(`${SCENE}.layers`, []);
+  showFrame();
+  seen["the layer removed"] = count;
+  Object.assign(gl, { createTexture, deleteTexture });
+  delete gl.createTexture;
+  delete gl.deleteTexture;
+  setTime(0);
+  return seen;
 };
 
 /** What becomes of a layer whose camera is chosen, changed, missing or refused. */
@@ -469,6 +571,6 @@ const replaceVideos = async (clip: string, picture: string) => {
   return seen;
 };
 
-const page = { start, draw, chooseCameras, replaceVideos };
+const page = { start, draw, countTextures, chooseCameras, replaceVideos };
 export type Page = typeof page;
 (globalThis as any).tests = page;

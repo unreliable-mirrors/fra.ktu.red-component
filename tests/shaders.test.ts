@@ -20,6 +20,7 @@ import {
   LUMA_KEYS,
   OTHER_VALUES,
   REFERENCE_SCENES,
+  SAME_ONIONS,
   SEEDS,
   SHADOW_PLACES,
   STROKES,
@@ -39,7 +40,7 @@ const ROUNDING = 2;
 /** The screen is drawn upside down compared to an export, so what depends on exact coordinates can round differently. */
 const SCREEN_TOLERANCE = 130;
 
-const { drawings, cameras, videos, errors } = await drawScenes({
+const { drawings, cameras, textures, videos, errors } = await drawScenes({
   ...REFERENCE_SCENES,
   ...CHECK_SCENES,
 });
@@ -99,7 +100,7 @@ describe("reference pictures", () => {
 });
 
 /** What these do with their default values is nothing. */
-const CHANGES_NOTHING = ["adjustment", "light_split"];
+const CHANGES_NOTHING = ["adjustment", "light_split", "onion_skin"];
 
 /** How far these move or spread colours, in pixels, so what is transparent can get some of them. */
 const REACH: Record<string, number> = {
@@ -821,6 +822,156 @@ describe("drop_shadow", () => {
       differing({ ...picture, pixels: onBlack }, screen, COLOUR_TOLERANCE),
     ).toBeLessThanOrEqual(PIXEL_TOLERANCE);
     addsNoLight("drop_shadow-colour");
+  });
+});
+
+describe("onion_skin", () => {
+  type Rectangle = [left: number, top: number, right: number, bottom: number];
+  const rowAt = (x: number): Rectangle => [x - 30, 80, x + 30, 120];
+  const HALF = 128;
+
+  /** How many pixels are less or more opaque than what is there says. The first that has the pixel counts. */
+  const wrong = (name: string, ...parts: [Rectangle, alpha: number][]) => {
+    const picture = draw(name);
+    let count = 0;
+    for (let y = 0; y < picture.height; y++) {
+      for (let x = 0; x < picture.width; x++) {
+        const part = parts.find(
+          ([[left, top, right, bottom]]) =>
+            x >= left && x < right && y >= top && y < bottom,
+        );
+        const difference = alphaAt(picture, x, y) - (part?.[1] ?? 0);
+        count += Number(Math.abs(difference) > ROUNDING);
+      }
+    }
+    return count;
+  };
+  const colourAt = (name: string, x: number, y: number) => {
+    const { width, pixels } = draw(name);
+    return [...pixels.slice((y * width + x) * 4, (y * width + x) * 4 + 4)];
+  };
+
+  const isNear = (colour: number[], expected: number[]) =>
+    colour.forEach((value, i) =>
+      expect(Math.abs(value - expected[i]!)).toBeLessThanOrEqual(ROUNDING),
+    );
+
+  test("leaves copies where the layer was, and only the last ones", () => {
+    expect(
+      wrong(
+        "onion_skin on a layer that moves",
+        [rowAt(250), 255],
+        [rowAt(180), HALF],
+        [rowAt(110), HALF],
+      ),
+    ).toBe(0);
+    // They have the colour of the layer.
+    isNear(colourAt("onion_skin on a layer that moves", 110, 100), [100, 30, 60, HALF]);
+  });
+
+  for (const name in SAME_ONIONS) {
+    test(`leaves the same copies ${name}`, () => {
+      expect(
+        differing(
+          draw("onion_skin on a layer that moves"),
+          draw(`onion_skin ${name}`),
+          ROUNDING,
+        ),
+      ).toBe(0);
+    });
+  }
+
+  for (const name of [
+    "time jumps back",
+    "hidden and shown again",
+    "in an export that just began",
+  ]) {
+    test(`has no copies: ${name}`, () => {
+      expect(
+        differing(
+          draw("a small layer on the right"),
+          draw(`onion_skin, ${name}`),
+          ROUNDING,
+        ),
+      ).toBe(0);
+    });
+  }
+
+  test("fades with age", () => {
+    // Of 20 steps, 5 and 15 are over.
+    expect(
+      wrong(
+        "onion_skin that fades",
+        [rowAt(250), 255],
+        [rowAt(180), HALF * 0.75],
+        [rowAt(110), HALF * 0.25],
+      ),
+    ).toBe(0);
+  });
+
+  test("keeps the place of a layer that leaves the scene, grows, or shrinks to nothing", () => {
+    expect(
+      wrong(
+        "onion_skin of a layer that leaves the scene",
+        [[220, 0, 280, 20], 255],
+        [[90, 60, 210, 140], HALF],
+      ),
+    ).toBe(0);
+    for (const name of ["shrinks to nothing", "outside"]) {
+      const scene = `onion_skin of a layer ${name === "outside" ? "" : "that "}${name}`;
+      expect(wrong(scene, [rowAt(180), HALF], [rowAt(110), HALF])).toBe(0);
+    }
+  });
+
+  test("can be in front, and have a tint", () => {
+    expect(wrong("onion_skin in front", [rowAt(250), 255], [rowAt(110), HALF])).toBe(0);
+    isNear(colourAt("onion_skin in front", 250, 100), [100, 30, 160, 255]);
+    // The lightest of the layer's colours is 200.
+    isNear(colourAt("onion_skin with a tint", 180, 100), [0, 0, 200, 255]);
+    isNear(colourAt("onion_skin with a tint", 250, 100), [200, 60, 120, 255]);
+  });
+
+  test("a shadow after it falls from the copies too", () => {
+    const below = (x: number): Rectangle => [x - 30, 130, x + 30, 170];
+    expect(
+      wrong(
+        "drop_shadow after onion_skin",
+        [rowAt(250), 255],
+        [rowAt(180), HALF],
+        [rowAt(110), HALF],
+        [below(250), 255],
+        [below(180), HALF],
+        [below(110), HALF],
+      ),
+    ).toBe(0);
+  });
+
+  for (const name of ["onion_skin-moved", "onion_skin-front"]) {
+    test(`shows on the screen as it is exported: ${name}`, () => {
+      const { picture, screen } = drawings[name]!;
+      const onBlack = picture.pixels.map((value, i) => (i % 4 === 3 ? 255 : value));
+      expect(
+        differing({ ...picture, pixels: onBlack }, screen, COLOUR_TOLERANCE),
+      ).toBeLessThanOrEqual(PIXEL_TOLERANCE);
+      addsNoLight(name);
+    });
+  }
+
+  test("has one texture more than copies, and frees them", () => {
+    expect(textures).toEqual({
+      one: 3,
+      "two on the same layer": 6,
+      "one of them hidden": 3,
+      "shown again": 6,
+      "one of them with fewer copies": 5,
+      "the layer hidden": 0,
+      "the layer shown again": 5,
+      "during an export": 10,
+      "after the export": 5,
+      "time jumps back, and a moment later": 5,
+      "one of them removed": 3,
+      "the layer removed": 0,
+    });
   });
 });
 
