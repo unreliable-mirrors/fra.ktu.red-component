@@ -118,6 +118,10 @@ import {
   RainbowHaloShader,
   type RainbowHaloShaderState,
 } from "../layers/shaders/rainbow_halo/rainbow_halo_shader.js";
+import {
+  MoireShader,
+  type MoireShaderState,
+} from "../layers/shaders/moire/moire_shader.js";
 
 export const subscribeToShaderUpdates = (sceneStateId: string) => {
   DataStore.getInstance().setStore(
@@ -360,6 +364,13 @@ export const subscribeToShaderUpdates = (sceneStateId: string) => {
               shaderInstance = new RainbowHaloShader(
                 sceneStateId,
                 shader as RainbowHaloShaderState,
+                sceneStateId + ".shaders",
+              );
+              break;
+            case "moire":
+              shaderInstance = new MoireShader(
+                sceneStateId,
+                shader as MoireShaderState,
                 sceneStateId + ".shaders",
               );
               break;

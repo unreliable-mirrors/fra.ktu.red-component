@@ -31,6 +31,7 @@ const FIRST_FIELDS: Record<string, string> = {
   crosses: `${SHADER} gridSize crossSize lineThickness variableCrossSize`,
   halftone: `${SHADER} size angle softness mode color transparent`,
   rainbow_halo: `${SHADER} radius turns shift arms twist glow`,
+  moire: `${SHADER} detail shift size strength softness panX panY mode color`,
   hlines: `${SHADER} distance thickness`,
   hnoise: `${SHADER} noiseSize lineThickness strength negative`,
   hsb_blur: `${SHADER} hueRadius saturationRadius lightnessRadius ignoreAlpha`,

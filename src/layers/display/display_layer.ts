@@ -112,6 +112,10 @@ import {
   RainbowHaloShader,
   type RainbowHaloShaderState,
 } from "../shaders/rainbow_halo/rainbow_halo_shader.js";
+import {
+  MoireShader,
+  type MoireShaderState,
+} from "../shaders/moire/moire_shader.js";
 
 export type DisplayLayerState = LayerState & {
   shaders: ShaderLayerState[];
@@ -371,6 +375,13 @@ export abstract class DisplayLayer extends BaseLayer {
             layer = new RainbowHaloShader(
               this.sceneStateId,
               shader as RainbowHaloShaderState,
+              this.sceneStateId + ".layers.!" + this._state.id + ".shaders",
+            );
+            break;
+          case "moire":
+            layer = new MoireShader(
+              this.sceneStateId,
+              shader as MoireShaderState,
               this.sceneStateId + ".layers.!" + this._state.id + ".shaders",
             );
             break;

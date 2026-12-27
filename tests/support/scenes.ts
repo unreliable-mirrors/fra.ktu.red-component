@@ -120,6 +120,17 @@ export const REFERENCE_SCENES: Record<string, SceneRequest> = {
     glow: 1,
   }),
   "rainbow_halo-twist": sceneOf("rainbow_halo", { twist: 180 }),
+  "moire-transparent": sceneOf("moire", {
+    detail: 0.35,
+    shift: 0.3,
+    size: 3,
+    strength: 0.6,
+    softness: 0.7,
+    panX: 0.2,
+    panY: 0.4,
+    mode: "transparent",
+  }),
+  "moire-displace": sceneOf("moire", { strength: 0.5, mode: "displace" }),
 };
 
 /** Settings that make a shader treat colours in another way than its default values do. */
@@ -164,6 +175,12 @@ export const OTHER_VALUES: Record<string, [type: string, fields: object]> = {
     "rainbow_halo",
     { radius: 60, turns: 1, shift: 0.4, arms: 3, twist: 90, glow: 0.3 },
   ],
+  "moire, light and soft": ["moire", { color: "#ffe0f0", softness: 1 }],
+  "moire, transparent and soft": [
+    "moire",
+    { mode: "transparent", strength: 0.5, softness: 0.5 },
+  ],
+  "moire, displace": ["moire", { mode: "displace" }],
 };
 
 /** The colours, as they are and half transparent. */
@@ -241,6 +258,7 @@ export const KEEP_ONE_COLOUR: Record<string, object> = {
   crosses: { gridSize: 37, crossSize: 40, lineThickness: 80 },
   hnoise: { noiseSize: 40, lineThickness: 4, strength: 1 },
   hsb_blur: { hueRadius: 10, saturationRadius: 10, lightnessRadius: 10 },
+  moire: { mode: "displace", strength: 0.5 },
   pixelate: { pixelSize: 37 },
   rainbow_halo: { radius: 60, turns: 5, shift: 0.5, arms: 7, twist: 90, glow: 1 },
   scramble: { range: 30 },
@@ -253,6 +271,7 @@ export const GRIDS: Record<string, object> = {
   halftone: {},
   hlines: { distance: 10, thickness: 3 },
   hnoise: { noiseSize: 20, lineThickness: 5, strength: 0.5 },
+  moire: { mode: "colour" },
   montecarlo: {},
   pixelate: { pixelSize: 10 },
   primary_dithering: { pixelSize: 10 },
@@ -428,6 +447,12 @@ export const HALO_TWISTS = [0, 0.01, 30, 90, -90, 180];
 
 const rainbowHalo = (picture: string, fields: object): SceneRequest => ({
   layers: [{ picture, shaders: [{ type: "rainbow_halo", ...fields }] }],
+});
+
+/** Its rings are black, on one colour. */
+const moire = (fields: object, seed?: number): SceneRequest => ({
+  ...sceneOf("moire", fields, FLAT_PICTURE),
+  seed,
 });
 
 /** The upper one covers the middle of the lower one. */
@@ -659,6 +684,20 @@ export const CHECK_SCENES: Record<string, SceneRequest> = {
       ]),
     ),
   ),
+  "moire over one colour": moire({}),
+  "moire that begins with something else": moire({}, 0.7),
+  "moire with a little more detail": moire({ detail: 0.501 }),
+  "moire just before the next detail": moire({ detail: 0.5099 }),
+  "moire with the next detail": moire({ detail: 0.51 }),
+  "moire shifted a little": moire({ shift: 0.02 }),
+  "moire shifted halfway": moire({ shift: 0.5 }),
+  "moire shifted all the way": moire({ shift: 1 }),
+  "moire of strength 0": moire({ strength: 0, softness: 1 }),
+  "moire of strength 1": moire({ strength: 1, softness: 1 }),
+  "moire, soft": moire({ softness: 1 }),
+  "moire moved": moire({ panX: 0.5 + 20 / 300, panY: 0.5 - 10 / 200 }),
+  "moire at the corner": moire({ size: 1, panX: 0, panY: 0 }),
+  "moire at the corner, large": moire({ size: 4, panX: 0, panY: 0 }),
   "halftone of greys": halftone(MASK_PICTURE),
   "halftone of greys, soft": halftone(MASK_PICTURE, {}, { softness: 1 }),
   "halftone of greys, cmyk": halftone(MASK_PICTURE, {}, { mode: "cmyk" }),

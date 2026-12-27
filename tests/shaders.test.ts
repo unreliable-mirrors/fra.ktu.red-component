@@ -575,6 +575,114 @@ describe("rainbow_halo", () => {
   });
 });
 
+describe("moire", () => {
+  const flat = "moire over one colour";
+  const changed = (name: string) =>
+    differing(draw(flat), draw(name), 127) / (original.width * original.height);
+  /** How much of the picture is hit, as an average. */
+  const hit = (name: string): number => {
+    const { pixels } = draw(name);
+    const plain = draw("one colour everywhere").pixels[0]!;
+    let sum = 0;
+    for (let i = 0; i < pixels.length; i += 4) sum += 1 - pixels[i]! / plain;
+    return (sum * 4) / pixels.length;
+  };
+  /** The pixels of `b` that differ from those of `a` that `from` names. */
+  const differingFrom = (
+    a: Picture,
+    b: Picture,
+    [left, top, right, bottom]: [number, number, number, number],
+    from: (x: number, y: number) => [number, number],
+  ): number => {
+    let count = 0;
+    for (let y = top; y < bottom; y++) {
+      for (let x = left; x < right; x++) {
+        const [fromX, fromY] = from(x, y);
+        count += Number(
+          a.pixels[(fromY * a.width + fromX) * 4] !==
+            b.pixels[(y * b.width + x) * 4],
+        );
+      }
+    }
+    return count;
+  };
+
+  test("moves without jumps: a small step changes little, a large one much", () => {
+    expect(changed("moire with a little more detail")).toBeLessThan(0.05);
+    expect(changed("moire with the next detail")).toBeGreaterThan(0.3);
+    expect(
+      differing(
+        draw("moire just before the next detail"),
+        draw("moire with the next detail"),
+        127,
+      ) / draw(flat).pixels.length,
+    ).toBeLessThan(0.05 / 4);
+    expect(changed("moire shifted a little")).toBeLessThan(0.05);
+    expect(changed("moire shifted halfway")).toBeGreaterThan(0.3);
+  });
+
+  test("is back at the start when it is shifted all the way", () => {
+    expect(changed("moire shifted all the way")).toBe(0);
+  });
+
+  test("depends on nothing random", () => {
+    expect(changed("moire that begins with something else")).toBe(0);
+  });
+
+  test("hits as much as the strength says", () => {
+    expect(hit("moire of strength 0")).toBe(0);
+    expect(hit("moire of strength 1")).toBe(1);
+    expect(hit(flat)).toBeCloseTo(0.35, 1);
+    expect(hit("moire, soft")).toBeCloseTo(0.35, 1);
+  });
+
+  test("moves by whole cells", () => {
+    // 20 pixels to the right, and 10 up.
+    expect(
+      differingFrom(
+        draw(flat),
+        draw("moire moved"),
+        [20, 0, 300, 190],
+        (x, y) => [x - 20, y + 10],
+      ),
+    ).toBeLessThanOrEqual(PIXEL_TOLERANCE);
+  });
+
+  test("is the same pattern in cells of any size", () => {
+    expect(
+      differingFrom(
+        draw("moire at the corner"),
+        draw("moire at the corner, large"),
+        [0, 0, 300, 200],
+        (x, y) => [Math.floor(x / 4), Math.floor(y / 4)],
+      ),
+    ).toBe(0);
+  });
+
+  test("lets what is below show through its holes, and only there", () => {
+    const { pixels } = draw("moire, transparent and soft, colours");
+    const alphas = pixels.filter((_, i) => i % 4 === 3);
+    expect(Math.min(...alphas)).toBe(0);
+    expect(Math.max(...alphas)).toBe(255);
+    for (const name of ["moire", "moire, light and soft"]) {
+      const all = draw(`${name}, colours`).pixels;
+      expect(all.every((value, i) => i % 4 !== 3 || value === 255)).toBe(true);
+    }
+  });
+
+  for (const name of ["moire-transparent", "moire-displace"]) {
+    test(`shows on the screen as it is exported: ${name}`, () => {
+      const { picture, screen } = drawings[name]!;
+      const onBlack = picture.pixels.map((value, i) =>
+        i % 4 === 3 ? 255 : value,
+      );
+      expect(
+        differing({ ...picture, pixels: onBlack }, screen, COLOUR_TOLERANCE),
+      ).toBeLessThanOrEqual(PIXEL_TOLERANCE);
+    });
+  }
+});
+
 describe("masks", () => {
   for (const type of ["mask_from", "mask_to"]) {
     test(`${type} is in place when its file is opened`, () => {
