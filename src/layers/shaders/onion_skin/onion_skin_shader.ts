@@ -1,15 +1,14 @@
 import {
   Color,
   type FilterSystem,
-  Rectangle,
+  type Rectangle,
   type RenderSurface,
   Texture,
   type TextureSource,
   type UniformData,
 } from "pixi.js";
-import { EarlierPictures } from "../../../helpers/earlier_pictures.js";
 import { getCount } from "../../../helpers/ids.js";
-import { setReach } from "../../../helpers/reach.js";
+import { EarlierPicturesShader } from "../earlier_pictures_shader.js";
 import { ShaderLayer, type ShaderLayerState } from "../shader_layer.js";
 import fragment from "./onion_skin_shader.frag?raw";
 
@@ -37,10 +36,9 @@ const textureName = (i: number) => "uCopy" + i;
 const between = (least: number, value: number, most: number): number =>
   Math.min(Math.max(value || 0, least), most);
 
-export class OnionSkinShader extends ShaderLayer {
+export class OnionSkinShader extends EarlierPicturesShader {
   declare _state: OnionSkinShaderState;
   fragment: string = fragment;
-  private earlier!: EarlierPictures;
 
   static getDefaultState(sceneStateId: string): OnionSkinShaderState {
     return {
@@ -57,12 +55,8 @@ export class OnionSkinShader extends ShaderLayer {
     };
   }
 
-  buildShader(): void {
-    super.buildShader();
-    this.earlier = new EarlierPictures(this.sceneStateId);
-    setReach(this.shader, () =>
-      this._state.visible ? this.getCopies().map(({ place }) => place) : [],
-    );
+  protected getEarlierPlaces(): Rectangle[] {
+    return this.getCopies().map(({ place }) => place);
   }
 
   getExtraTextures(): { [key: string]: TextureSource } {
@@ -165,35 +159,5 @@ export class OnionSkinShader extends ShaderLayer {
     copies.forEach((_, i) => {
       resources[textureName(i)] = Texture.EMPTY.source;
     });
-  }
-
-  /** The layer may be elsewhere by now. */
-  private drawAlsoAt(places: Rectangle[], input: Texture): void {
-    const all = this.drawnPlace.clone();
-    for (const place of places) all.enlarge(place);
-    const { width, height } = input.frame;
-    all.fit(new Rectangle(this.start.x, this.start.y, width, height));
-    (this.uniforms.uniforms.uDrawn as Float32Array).set([
-      all.x - this.start.x,
-      all.y - this.start.y,
-      all.width,
-      all.height,
-    ]);
-  }
-
-  tick(time: any, loop: boolean): void {
-    super.tick(time, loop);
-    // What is switched off keeps nothing. A layer that a signal hides comes back in a moment.
-    const layer = this.getOwnLayer()?._state;
-    const isHidden =
-      layer && !layer.visible && !layer.signaledFields?.["visible"];
-    if (!this._state.visible || isHidden) {
-      this.earlier.clear();
-    }
-  }
-
-  unbind(): void {
-    super.unbind();
-    this.earlier.destroy();
   }
 }

@@ -133,6 +133,10 @@ import {
   type StrobeShaderState,
 } from "../layers/shaders/strobe/strobe_shader.js";
 import {
+  MovementExtractionShader,
+  type MovementExtractionShaderState,
+} from "../layers/shaders/movement_extraction/movement_extraction_shader.js";
+import {
   OnionSkinShader,
   type OnionSkinShaderState,
 } from "../layers/shaders/onion_skin/onion_skin_shader.js";
@@ -417,6 +421,13 @@ export const subscribeToShaderUpdates = (sceneStateId: string) => {
               shaderInstance = new AntialiasShader(
                 sceneStateId,
                 shader as AntialiasShaderState,
+                sceneStateId + ".shaders",
+              );
+              break;
+            case "movement_extraction":
+              shaderInstance = new MovementExtractionShader(
+                sceneStateId,
+                shader as MovementExtractionShaderState,
                 sceneStateId + ".shaders",
               );
               break;

@@ -292,7 +292,7 @@ const draw = async (request: SceneRequest) => {
   };
 };
 
-/** Of a scene with Onion Skins that keep three pictures each, after each step. */
+/** Of a scene with shaders that keep earlier pictures, after each step. */
 const countTextures = async (picture: string) => {
   let count = 0;
   const { gl } = application().renderer as any;
@@ -360,6 +360,9 @@ const countTextures = async (picture: string) => {
   step("after the export", () => end());
   step("time jumps back, and a moment later", () => (time = 0));
   step("one of them removed", () => (scene.layers[0].shaders = [first]));
+  const movement = { ...defaultsOf("movement_extraction"), id: nextId++, delay: 4 };
+  step("one that compares with step 4", () => (scene.layers[0].shaders = [movement]));
+  step("with a shorter delay", () => (movement.delay = 1));
   store.setStore(`${SCENE}.layers`, []);
   showFrame();
   seen["the layer removed"] = count;

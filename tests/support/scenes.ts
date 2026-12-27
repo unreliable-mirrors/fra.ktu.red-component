@@ -99,7 +99,7 @@ const perShader = (scene: (type: string) => SceneRequest, name: string) =>
   );
 
 /** A small layer that turns and grows on its way, for 25 steps. */
-function onionSkinPath(fields: object = {}): SceneRequest {
+function onWay(type: string, fields: object = {}): SceneRequest {
   const way = (time: number): Moment => ({
     time,
     layers: [
@@ -116,7 +116,7 @@ function onionSkinPath(fields: object = {}): SceneRequest {
       {
         picture: TEST_PICTURE,
         ...way(0).layers![0],
-        shaders: [{ type: "onion_skin", ...fields }],
+        shaders: [{ type, ...fields }],
       },
     ],
     moments: Array.from({ length: 26 }, (_, time) => way(time)),
@@ -181,8 +181,8 @@ export const REFERENCE_SCENES: Record<string, SceneRequest> = {
     strength: 1,
     color: "#ff0fc3",
   }),
-  "onion_skin-moved": onionSkinPath(),
-  "onion_skin-front": onionSkinPath({
+  "onion_skin-moved": onWay("onion_skin"),
+  "onion_skin-front": onWay("onion_skin", {
     copies: 3,
     spacing: 8,
     opacity: 0.8,
@@ -190,6 +190,12 @@ export const REFERENCE_SCENES: Record<string, SceneRequest> = {
     tint: "#0fff8b",
     tintStrength: 0.7,
     front: true,
+  }),
+  "movement_extraction-moved": onWay("movement_extraction"),
+  "movement_extraction-difference": onWay("movement_extraction", {
+    delay: 8,
+    show: "difference",
+    rest: "colour",
   }),
   "strobe-colour": sceneOf("strobe", { color: "#ff0fc3", redDryWet: 0.7 }),
   "strobe-negative": sceneOf("strobe", { mode: "negative" }),
@@ -253,6 +259,7 @@ export const OTHER_VALUES: Record<string, [type: string, fields: object]> = {
   "strobe, pink": ["strobe", { color: "#ff0fc3" }],
   "strobe, negative": ["strobe", { mode: "negative" }],
   "strobe, transparent": ["strobe", { mode: "transparent" }],
+  "movement_extraction, on a colour": ["movement_extraction", { rest: "colour" }],
 };
 
 /** The colours, as they are and half transparent. */
@@ -679,6 +686,123 @@ export const SAME_ONIONS: Record<string, SceneRequest> = {
       { time: 49, layers: [smallAt(250)] },
     ],
   }),
+};
+
+const MOVEMENT = { type: "movement_extraction", delay: 2, softness: 0 };
+/** Where it is at the steps 0 to 3. At step 3 it is compared with step 1, when it was 40 pixels further to the left. */
+const MOVEMENT_WAY = [20, 60, 80, 100];
+const movementMoments = (places = MOVEMENT_WAY.map((x) => smallAt(x))): Moment[] =>
+  places.map((layer, time) => ({ time, layers: [layer] }));
+
+const movement = (
+  shaders: ShaderRequest[] = [MOVEMENT],
+  scene: Partial<SceneRequest> = {},
+): SceneRequest => ({
+  layers: [{ picture: FLAT_PICTURE, ...smallAt(20), shaders }],
+  moments: movementMoments(),
+  ...scene,
+});
+const outside = smallAt(-100);
+
+/** All of these look the same. */
+export const SAME_MOVEMENTS: Record<string, SceneRequest> = {
+  "on the scene": {
+    layers: [{ picture: FLAT_PICTURE, ...smallAt(20) }],
+    shaders: [MOVEMENT],
+    moments: movementMoments(),
+  },
+  "under a shader on the scene": movement([MOVEMENT], {
+    shaders: [{ type: "adjustment" }],
+  }),
+  "after a shader that needs room": movement([ROOM, MOVEMENT]),
+  "before a shader that needs room": movement([MOVEMENT, ROOM]),
+  "of something black": movement([
+    { type: "adjustment", brightness: 0 },
+    { ...MOVEMENT, show: "colour", color: "#c83c78" },
+  ]),
+  "drawn many times": movement([MOVEMENT], {
+    moments: [0, 0.4, 1, 1.5, 2, 2.3, 2.9, 3, 3.2, 3.8].map((time) => ({
+      time,
+      layers: [
+        // What is between two steps is seen only then.
+        smallAt(time > 3 ? 100 : MOVEMENT_WAY[Math.floor(time)]! + 5 * (time % 1)),
+      ],
+    })),
+  }),
+  "edited while time stands still": movement([MOVEMENT], {
+    moments: [
+      { time: 0, layers: [smallAt(20)] },
+      { time: 1, layers: [smallAt(200)] },
+      { time: 1, layers: [smallAt(60)] },
+      { time: 2, layers: [smallAt(80)] },
+      { time: 3, layers: [smallAt(200)] },
+      { time: 3, layers: [smallAt(100)] },
+    ],
+  }),
+  "after steps that weren't drawn": movement([MOVEMENT], {
+    moments: [
+      { time: 0, layers: [smallAt(20)] },
+      { time: 1, layers: [smallAt(60)] },
+      { time: 9, layers: [smallAt(100)] },
+    ],
+  }),
+  "after an export": movement([MOVEMENT], {
+    moments: [
+      ...movementMoments().slice(0, 3),
+      { time: 0, layers: [smallAt(150)], apart: "begins" },
+      { time: 1, layers: [smallAt(200)] },
+      { time: 3, layers: [smallAt(100)], apart: "ends" },
+    ],
+  }),
+  // The delay is 1 at first, and 2 from step 3 on.
+  "with a delay that a signal makes longer": movement(
+    [{ ...MOVEMENT, signaledFields: { delay: "modulator.ring_1" } }],
+    {
+      modulators: [
+        {
+          type: "ring",
+          name: "ring_1",
+          aFactor: 200,
+          signaledFields: { valueA: "scene.elapsedRatio" },
+        },
+      ],
+    },
+  ),
+};
+
+/** In these nothing is seen. */
+export const NO_MOVEMENTS: Record<string, SceneRequest> = {
+  "before there is a picture to compare with": movement([MOVEMENT], {
+    moments: movementMoments().slice(0, 2),
+  }),
+  "time jumps back": movement([MOVEMENT], {
+    moments: [...movementMoments(), { time: 1, layers: [smallAt(150)] }],
+  }),
+  "in an export that just began": movement([MOVEMENT], {
+    moments: [...movementMoments(), { time: 4, layers: [smallAt(150)], apart: "begins" }],
+  }),
+  "it stood still for a while": movement([{ ...MOVEMENT, show: "difference" }], {
+    moments: movementMoments([20, 60, 100, 100, 100].map((x) => smallAt(x))),
+  }),
+  "it was moved while time stood still, and then time goes on": movement([MOVEMENT], {
+    moments: [
+      ...movementMoments(),
+      { time: 3, layers: [smallAt(200)] },
+      { time: 4 },
+      { time: 5 },
+    ],
+  }),
+  "it left the scene a while ago": movement([{ ...MOVEMENT, show: "difference" }], {
+    moments: movementMoments([smallAt(60), smallAt(20), outside, outside, outside]),
+  }),
+  "it shrank to nothing a while ago": movement([{ ...MOVEMENT, show: "difference" }], {
+    moments: movementMoments([60, 60, 60, 60, 60].map((x, i) => smallAt(x, 100, i < 2 ? 0.2 : 0))),
+  }),
+  "it changes less than the threshold": {
+    layers: [{ picture: FLAT_PICTURE }],
+    shaders: [{ type: "adjustment" }, { type: "movement_extraction" }],
+    moments: [1, 1, 1, 1.05].map((brightness, time) => ({ time, shaders: [{ brightness }] })),
+  },
 };
 
 /** What a strobe does with one colour at these times, in seconds, and whether that is a flash. */
@@ -1108,6 +1232,33 @@ export const CHECK_SCENES: Record<string, SceneRequest> = {
       [`antialias of ${name}`, sceneOf("antialias", {}, picture)],
     ]),
   ),
+  "movement_extraction on a layer that moves": movement(),
+  ...Object.fromEntries(
+    Object.entries(SAME_MOVEMENTS).map(([name, scene]) => [
+      `movement_extraction ${name}`,
+      scene,
+    ]),
+  ),
+  ...Object.fromEntries(
+    Object.entries(NO_MOVEMENTS).map(([name, scene]) => [
+      `movement_extraction, ${name}`,
+      scene,
+    ]),
+  ),
+  "movement_extraction on black": movement([{ ...MOVEMENT, rest: "black" }]),
+  "movement_extraction, the difference": movement([
+    { ...MOVEMENT, show: "difference", rest: "black" },
+  ]),
+  "movement_extraction of something half transparent": movement(undefined, {
+    layers: [
+      { picture: HALF_TRANSPARENT_PICTURE, ...smallAt(20), shaders: [{ ...MOVEMENT, threshold: 0.6 }] },
+    ],
+  }),
+  "movement_extraction, it changes more than the threshold": {
+    layers: [{ picture: FLAT_PICTURE }],
+    shaders: [{ type: "adjustment" }, { type: "movement_extraction" }],
+    moments: [1, 1, 1, 0.7].map((brightness, time) => ({ time, shaders: [{ brightness }] })),
+  },
   "halftone of greys": halftone(MASK_PICTURE),
   "halftone of greys, soft": halftone(MASK_PICTURE, {}, { softness: 1 }),
   "halftone of greys, cmyk": halftone(MASK_PICTURE, {}, { mode: "cmyk" }),

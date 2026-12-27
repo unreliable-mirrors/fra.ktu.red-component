@@ -126,6 +126,10 @@ import {
   type StrobeShaderState,
 } from "../shaders/strobe/strobe_shader.js";
 import {
+  MovementExtractionShader,
+  type MovementExtractionShaderState,
+} from "../shaders/movement_extraction/movement_extraction_shader.js";
+import {
   OnionSkinShader,
   type OnionSkinShaderState,
 } from "../shaders/onion_skin/onion_skin_shader.js";
@@ -435,6 +439,13 @@ export abstract class DisplayLayer extends BaseLayer {
             layer = new AntialiasShader(
               this.sceneStateId,
               shader as AntialiasShaderState,
+              this.sceneStateId + ".layers.!" + this._state.id + ".shaders",
+            );
+            break;
+          case "movement_extraction":
+            layer = new MovementExtractionShader(
+              this.sceneStateId,
+              shader as MovementExtractionShaderState,
               this.sceneStateId + ".layers.!" + this._state.id + ".shaders",
             );
             break;

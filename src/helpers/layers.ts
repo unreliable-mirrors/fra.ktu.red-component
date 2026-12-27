@@ -34,7 +34,8 @@ export type ShaderType =
   | "drop_shadow"
   | "onion_skin"
   | "strobe"
-  | "antialias";
+  | "antialias"
+  | "movement_extraction";
 export type ModulatorType = "lfo" | "random" | "ring" | "compressor";
 
 export const AVAILABLE_LAYERS: LayerType[] = ["background", "video", "camera"];
@@ -74,6 +75,7 @@ export const AVAILABLE_SHADERS: ShaderType[] = [
   "onion_skin",
   "strobe",
   "antialias",
+  "movement_extraction",
 ];
 export const AVAILABLE_MODULATORS: ModulatorType[] = [
   "lfo",
@@ -113,5 +115,5 @@ export const CATEGORIZED_SHADERS: Record<string, ShaderType[]> = {
     "onion_skin",
     "strobe",
   ],
-  keying: ["chroma", "luma_key", "mask_to", "mask_from"],
+  keying: ["chroma", "luma_key", "movement_extraction", "mask_to", "mask_from"],
 };

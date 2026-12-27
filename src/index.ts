@@ -50,6 +50,7 @@ export type { DropShadowShaderState } from "./layers/shaders/drop_shadow/drop_sh
 export type { OnionSkinShaderState } from "./layers/shaders/onion_skin/onion_skin_shader.js";
 export type { StrobeShaderState } from "./layers/shaders/strobe/strobe_shader.js";
 export type { AntialiasShaderState } from "./layers/shaders/antialias/antialias_shader.js";
+export type { MovementExtractionShaderState } from "./layers/shaders/movement_extraction/movement_extraction_shader.js";
 export { PixelateShader } from "./layers/shaders/pixelate/pixelate_shader.js";
 export { AdjustmentShader } from "./layers/shaders/adjustment/adjustment_shader.js";
 export { BlurShader } from "./layers/shaders/blur/blur_shader.js";
@@ -85,6 +86,7 @@ export { DropShadowShader } from "./layers/shaders/drop_shadow/drop_shadow_shade
 export { OnionSkinShader } from "./layers/shaders/onion_skin/onion_skin_shader.js";
 export { StrobeShader } from "./layers/shaders/strobe/strobe_shader.js";
 export { AntialiasShader } from "./layers/shaders/antialias/antialias_shader.js";
+export { MovementExtractionShader } from "./layers/shaders/movement_extraction/movement_extraction_shader.js";
 export type { ModulatorState } from "./modulators/imodulator.js";
 export type { LfoModulatorState } from "./modulators/lfo_modulator.js";
 export type { RingModulatorState } from "./modulators/ring_modulator.js";

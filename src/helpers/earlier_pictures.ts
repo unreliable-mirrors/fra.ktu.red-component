@@ -32,6 +32,8 @@ type Kept = {
   /** The step and the time that it was made at. */
   madeIn: number;
   madeAt: number;
+  /** The step from which on nothing was there to keep. */
+  goneIn?: number;
 };
 
 /** What is kept for the preview, or for an export. */
@@ -84,12 +86,21 @@ export class EarlierPictures {
       .pictures.filter(
         ({ madeIn, dueIn }) => madeIn < step && step - dueIn <= mostStepsAgo,
       )
-      .map(({ texture, used, place, dueIn }) => ({
-        texture,
-        used,
-        place,
-        stepsAgo: step - dueIn,
-      }));
+      .map((picture) => this.describe(picture, step));
+  }
+
+  /**
+   * What was seen so many steps ago, at least 1: the last one made until then. For a `spacing` of 1 and a `count` of at
+   * least that many steps. Undefined if there was none yet, and "nothing" if there was nothing to keep any more.
+   */
+  at(stepsAgo: number): EarlierPicture | "nothing" | undefined {
+    const { step } = this.getTime();
+    const then = step - stepsAgo;
+    const picture = this.getShow().pictures.find(({ madeIn }) => madeIn <= then);
+    if (!picture) return undefined;
+    return picture.goneIn !== undefined && picture.goneIn <= then
+      ? "nothing"
+      : this.describe(picture, step);
   }
 
   /**
@@ -133,6 +144,7 @@ export class EarlierPictures {
         });
       } else {
         old?.texture.destroy(true);
+        if (pictures[0]) pictures[0].goneIn ??= step;
       }
     }
     // Fewer are asked for than before.
@@ -155,6 +167,10 @@ export class EarlierPictures {
       texture.destroy(true);
     }
     this.shows.delete(key);
+  }
+
+  private describe({ texture, used, place, dueIn }: Kept, step: number): EarlierPicture {
+    return { texture, used, place, stepsAgo: step - dueIn };
   }
 
   private getTime(): { step: number; time: number } {

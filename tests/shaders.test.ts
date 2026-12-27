@@ -21,8 +21,10 @@ import {
   LINES,
   LUMA_KEYS,
   NOTHING_TO_SMOOTH,
+  NO_MOVEMENTS,
   OTHER_VALUES,
   REFERENCE_SCENES,
+  SAME_MOVEMENTS,
   SAME_ONIONS,
   SEEDS,
   SHADOW_PLACES,
@@ -832,36 +834,36 @@ describe("drop_shadow", () => {
   });
 });
 
-describe("onion_skin", () => {
-  type Rectangle = [left: number, top: number, right: number, bottom: number];
-  const rowAt = (x: number): Rectangle => [x - 30, 80, x + 30, 120];
-  const HALF = 128;
+type Rectangle = [left: number, top: number, right: number, bottom: number];
+const HALF = 128;
 
-  /** How many pixels are less or more opaque than what is there says. The first that has the pixel counts. */
-  const wrong = (name: string, ...parts: [Rectangle, alpha: number][]) => {
-    const picture = draw(name);
-    let count = 0;
-    for (let y = 0; y < picture.height; y++) {
-      for (let x = 0; x < picture.width; x++) {
-        const part = parts.find(
-          ([[left, top, right, bottom]]) =>
-            x >= left && x < right && y >= top && y < bottom,
-        );
-        const difference = alphaAt(picture, x, y) - (part?.[1] ?? 0);
-        count += Number(Math.abs(difference) > ROUNDING);
-      }
+/** How many pixels are less or more opaque than what is there says. The first that has the pixel counts. */
+const wrong = (name: string, ...parts: [Rectangle, alpha: number][]) => {
+  const picture = draw(name);
+  let count = 0;
+  for (let y = 0; y < picture.height; y++) {
+    for (let x = 0; x < picture.width; x++) {
+      const part = parts.find(
+        ([[left, top, right, bottom]]) =>
+          x >= left && x < right && y >= top && y < bottom,
+      );
+      const difference = alphaAt(picture, x, y) - (part?.[1] ?? 0);
+      count += Number(Math.abs(difference) > ROUNDING);
     }
-    return count;
-  };
-  const colourAt = (name: string, x: number, y: number) => {
-    const { width, pixels } = draw(name);
-    return [...pixels.slice((y * width + x) * 4, (y * width + x) * 4 + 4)];
-  };
+  }
+  return count;
+};
+const colourAt = (name: string, x: number, y: number) => {
+  const { width, pixels } = draw(name);
+  return [...pixels.slice((y * width + x) * 4, (y * width + x) * 4 + 4)];
+};
+const isNear = (colour: number[], expected: number[]) =>
+  colour.forEach((value, i) =>
+    expect(Math.abs(value - expected[i]!)).toBeLessThanOrEqual(ROUNDING),
+  );
 
-  const isNear = (colour: number[], expected: number[]) =>
-    colour.forEach((value, i) =>
-      expect(Math.abs(value - expected[i]!)).toBeLessThanOrEqual(ROUNDING),
-    );
+describe("onion_skin", () => {
+  const rowAt = (x: number): Rectangle => [x - 30, 80, x + 30, 120];
 
   test("leaves copies where the layer was, and only the last ones", () => {
     expect(
@@ -977,9 +979,76 @@ describe("onion_skin", () => {
       "after the export": 5,
       "time jumps back, and a moment later": 5,
       "one of them removed": 3,
+      "one that compares with step 4": 5,
+      "with a shorter delay": 2,
       "the layer removed": 0,
     });
   });
+});
+
+describe("movement_extraction", () => {
+  // It is there now from 70 to 130, and was there from 30 to 90.
+  const moves: Rectangle = [90, 80, 130, 120];
+  const stays: Rectangle = [70, 80, 90, 120];
+  const left: Rectangle = [30, 80, 70, 120];
+  const COLOUR = [200, 60, 120, 255];
+
+  test("shows what wasn't there before, and nothing where it was", () => {
+    const name = "movement_extraction on a layer that moves";
+    expect(wrong(name, [moves, 255])).toBe(0);
+    isNear(colourAt(name, 110, 100), COLOUR);
+  });
+
+  for (const name in SAME_MOVEMENTS) {
+    test(`shows the same ${name}`, () => {
+      const seen = draw(`movement_extraction ${name}`);
+      expect(
+        differing(draw("movement_extraction on a layer that moves"), seen, ROUNDING),
+      ).toBe(0);
+    });
+  }
+
+  for (const name in NO_MOVEMENTS) {
+    test(`shows nothing: ${name}`, () => {
+      expect(wrong(`movement_extraction, ${name}`)).toBe(0);
+    });
+  }
+
+  test("what stands still can be black", () => {
+    const name = "movement_extraction on black";
+    expect(wrong(name, [moves, 255], [stays, 255])).toBe(0);
+    isNear(colourAt(name, 110, 100), COLOUR);
+    isNear(colourAt(name, 80, 100), [0, 0, 0, 255]);
+  });
+
+  test("the difference is also where it was before", () => {
+    const name = "movement_extraction, the difference";
+    expect(wrong(name, [moves, 255], [stays, 255], [left, 255])).toBe(0);
+    isNear(colourAt(name, 110, 100), COLOUR);
+    isNear(colourAt(name, 50, 100), COLOUR);
+    isNear(colourAt(name, 80, 100), [0, 0, 0, 255]);
+  });
+
+  test("what is half transparent moves as much as what is opaque", () => {
+    const name = "movement_extraction of something half transparent";
+    expect(wrong(name, [moves, HALF])).toBe(0);
+  });
+
+  test("shows a colour that changes more than the threshold", () => {
+    const name = "movement_extraction, it changes more than the threshold";
+    expect(wrong(name, [[0, 0, 300, 200], 255])).toBe(0);
+  });
+
+  for (const name of ["movement_extraction-moved", "movement_extraction-difference"]) {
+    test(`shows on the screen as it is exported: ${name}`, () => {
+      const { picture, screen } = drawings[name]!;
+      const onBlack = picture.pixels.map((value, i) => (i % 4 === 3 ? 255 : value));
+      expect(
+        differing({ ...picture, pixels: onBlack }, screen, COLOUR_TOLERANCE),
+      ).toBeLessThanOrEqual(PIXEL_TOLERANCE);
+      addsNoLight(name);
+    });
+  }
 });
 
 describe("strobe", () => {
