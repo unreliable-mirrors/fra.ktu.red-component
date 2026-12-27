@@ -7,6 +7,7 @@ import {
 } from "pixi.js";
 import { getCount } from "../../helpers/ids.js";
 import { placePicture } from "../../helpers/place_picture.js";
+import { placeInVideo } from "../../helpers/video_time.js";
 import { DataStore, EventDispatcher } from "../../index.js";
 import type { LayerState } from "../ilayer.js";
 import { DisplayLayer, type DisplayLayerState } from "./display_layer.js";
@@ -149,19 +150,18 @@ export class VideoLayer extends DisplayLayer {
   }
 
   correctTime(): void {
-    let timeLength = this.getFieldValue("timeLength");
-    if (timeLength <= 0.1 || isNaN(timeLength)) {
-      timeLength = 9999999;
-    }
-    const speed = this.getResolvedSpeed();
-    const currentTime =
-      (((DataStore.getInstance().getStore(
-        "instances." + this.sceneStateId + ".elapsedTime",
-      ) /
-        1000) *
-        speed) %
-        timeLength) +
-      this.getFieldValue("timeFrom");
+    const placeIn = (duration: number): number =>
+      placeInVideo(
+        DataStore.getInstance().getStore(
+          "instances." + this.sceneStateId + ".elapsedTime",
+        ) / 1000,
+        {
+          duration,
+          timeFrom: this.getFieldValue("timeFrom"),
+          timeLength: this.getFieldValue("timeLength"),
+          speed: this.getResolvedSpeed(),
+        },
+      );
     if (
       this.mainSprite.texture &&
       this.mainSprite.texture.source instanceof VideoSource
@@ -179,15 +179,7 @@ export class VideoLayer extends DisplayLayer {
         resource.play().catch(() => undefined);
       }
 
-      if (resource.duration < currentTime) {
-        if (this.getFieldValue("timeFrom") >= resource.duration) {
-          this.seekVideoResource(resource, 0);
-        } else {
-          this.seekVideoResource(resource, this.getFieldValue("timeFrom"));
-        }
-      } else {
-        this.seekVideoResource(resource, currentTime);
-      }
+      this.seekVideoResource(resource, placeIn(resource.duration));
     } else if (this.mainSprite instanceof GifSprite) {
       const gif = this.mainSprite as GifSprite;
 
@@ -201,19 +193,9 @@ export class VideoLayer extends DisplayLayer {
         gif.play();
       }
 
-      if (gif.duration / 1000 < currentTime) {
-        if (this.getFieldValue("timeFrom") >= gif.duration / 1000) {
-          gif.currentFrame = 0;
-        } else {
-          gif.currentFrame = Math.floor(
-            this.getFieldValue("timeFrom") * GifSprite.defaultOptions.fps!,
-          );
-        }
-      } else {
-        gif.currentFrame = Math.floor(
-          currentTime * GifSprite.defaultOptions.fps!,
-        );
-      }
+      gif.currentFrame = Math.floor(
+        placeIn(gif.duration / 1000) * GifSprite.defaultOptions.fps!,
+      );
     }
   }
 
