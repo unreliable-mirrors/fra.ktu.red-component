@@ -40,6 +40,7 @@ const FIRST_FIELDS: Record<string, string> = {
   movement_extraction: `${SHADER} delay threshold softness strength show color rest restColor`,
   rgblend: `${SHADER} redMode greenMode blueMode`,
   dual_recolour: `${SHADER} fromColor1 toColor1 threshold1 fromColor2 toColor2 threshold2 softness onlyHue onlySaturation onlyLightness`,
+  outer_glow: `${SHADER} size strength color`,
   hlines: `${SHADER} distance thickness`,
   hnoise: `${SHADER} noiseSize lineThickness strength negative`,
   hsb_blur: `${SHADER} hueRadius saturationRadius lightnessRadius ignoreAlpha`,

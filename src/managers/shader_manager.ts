@@ -156,6 +156,10 @@ import {
   KaleidoscopeShader,
   type KaleidoscopeShaderState,
 } from "../layers/shaders/kaleidoscope/kaleidoscope_shader.js";
+import {
+  OuterGlowShader,
+  type OuterGlowShaderState,
+} from "../layers/shaders/outer_glow/outer_glow_shader.js";
 
 export const subscribeToShaderUpdates = (sceneStateId: string) => {
   DataStore.getInstance().setStore(
@@ -461,6 +465,13 @@ export const subscribeToShaderUpdates = (sceneStateId: string) => {
               shaderInstance = new KaleidoscopeShader(
                 sceneStateId,
                 shader as KaleidoscopeShaderState,
+                sceneStateId + ".shaders",
+              );
+              break;
+            case "outer_glow":
+              shaderInstance = new OuterGlowShader(
+                sceneStateId,
+                shader as OuterGlowShaderState,
                 sceneStateId + ".shaders",
               );
               break;

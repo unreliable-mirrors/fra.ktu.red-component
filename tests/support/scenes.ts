@@ -368,6 +368,11 @@ export const REFERENCE_SCENES: Record<string, SceneRequest> = {
     greenDryWet: 0.5,
     blueDryWet: 0.5,
   }),
+  "outer_glow-full": sceneOf("outer_glow", {
+    size: 8,
+    strength: 3,
+    color: "#0fd6ff",
+  }),
 };
 
 /** Settings that make a shader treat colours in another way than its default values do. */
@@ -1086,6 +1091,12 @@ const slopes = Object.fromEntries(
   ),
 );
 const SLOPE = asAddress(paintSlope(SLOPES[0]!, false));
+/** Around a small layer, so that there is room for it on all sides. */
+const outerGlow = (fields: object, picture = FLAT_PICTURE): SceneRequest => ({
+  layers: [
+    { picture, scale: 0.5, shaders: [{ type: "outer_glow", strength: 1, ...fields }] },
+  ],
+});
 
 /** The upper one covers the middle of the lower one. */
 const twoLayers = (
@@ -1764,6 +1775,30 @@ export const CHECK_SCENES: Record<string, SceneRequest> = {
     "kaleidoscope",
     { zoom: 0.5 },
     PIXELS_IN_TURN,
+  ),
+  ...Object.fromEntries(
+    [1, 7, 20, 45].map((size) => [`outer_glow of size ${size}`, outerGlow({ size })]),
+  ),
+  "outer_glow of size 20, on the scene": {
+    layers: [SMALL_FLAT],
+    shaders: [{ type: "outer_glow", strength: 1, size: 20 }],
+  },
+  "outer_glow of size 20, under a shader on the scene": {
+    ...outerGlow({ size: 20 }),
+    shaders: [{ type: "adjustment" }],
+  },
+  "outer_glow of strength 0.5": outerGlow({ size: 20, strength: 0.5 }),
+  "outer_glow of strength 2": outerGlow({ size: 20, strength: 2 }),
+  "outer_glow of strength 4": outerGlow({ size: 20, strength: 4 }),
+  "outer_glow without a size": sceneOf("outer_glow", { size: 0 }),
+  "outer_glow without strength": sceneOf("outer_glow", { strength: 0 }),
+  "outer_glow without a size, half transparent": outerGlow(
+    { size: 0 },
+    HALF_TRANSPARENT_PICTURE,
+  ),
+  "outer_glow of a half transparent colour": outerGlow(
+    { size: 20 },
+    HALF_TRANSPARENT_PICTURE,
   ),
   "halftone of greys": halftone(MASK_PICTURE),
   "halftone of greys, soft": halftone(MASK_PICTURE, {}, { softness: 1 }),

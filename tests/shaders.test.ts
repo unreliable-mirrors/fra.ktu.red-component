@@ -130,6 +130,7 @@ const REACH: Record<string, number> = {
   drop_shadow: 18,
   hnoise: 1,
   hsb_blur: 5,
+  outer_glow: 21,
   outer_stroke: 3,
   pixelate: 10,
   scramble: 5,
@@ -227,8 +228,8 @@ describe("every shader", () => {
       addsNoLight(`${type} with less of the colours than of alpha`);
     });
 
-    // The shadow shows through what is half transparent: see drop_shadow below.
-    if (type !== "drop_shadow") {
+    // These show through what is half transparent: see drop_shadow and outer_glow below.
+    if (type !== "drop_shadow" && type !== "outer_glow") {
       test(`${type} gives a half transparent picture the same colours`, () => {
         looksTheSameHalfTransparent(type);
       });
@@ -1206,6 +1207,96 @@ describe("antialias", () => {
         0,
       ),
     ).toBe(0);
+  });
+});
+
+describe("outer_glow", () => {
+  /** How opaque it is from the edges of the small layer to those of the scene, on each side. */
+  const glowOf = (name: string) => {
+    const picture = draw(name);
+    const along = (x: number, y: number, stepX: number, stepY: number) =>
+      Array.from({ length: 50 }, (_, i) =>
+        alphaAt(picture, x + i * stepX, y + i * stepY),
+      );
+    return {
+      left: along(74, 100, -1, 0),
+      right: along(225, 100, 1, 0),
+      up: along(150, 49, 0, -1),
+      down: along(150, 150, 0, 1),
+    };
+  };
+
+  const isTheSame = (a: number[], b: number[]) =>
+    a.forEach((alpha, i) =>
+      expect(Math.abs(alpha - b[i]!)).toBeLessThanOrEqual(ROUNDING),
+    );
+
+  for (const size of [1, 7, 20, 45]) {
+    test(`is even on all sides, and ends at its size: ${size}`, () => {
+      const { left, right, up, down } = glowOf(`outer_glow of size ${size}`);
+      for (const side of [left, up, down]) isTheSame(side, right);
+      expect(right[0]!).toBeGreaterThan(255 * 0.2);
+      expect(right[0]!).toBeLessThan(255 / 2);
+      expect(right[Math.floor(size / 2)]!).toBeGreaterThan(ROUNDING);
+      expect(right[size + 1]!).toBeLessThanOrEqual(ROUNDING);
+      right.forEach((alpha, i) =>
+        expect(alpha).toBeLessThanOrEqual(right[i - 1] ?? 255),
+      );
+    });
+  }
+
+  for (const where of ["on the scene", "under a shader on the scene"]) {
+    test(`isn't cut off where its layer ends, ${where}`, () => {
+      const name = "outer_glow of size 20";
+      expect(differing(draw(name), draw(`${name}, ${where}`), ROUNDING)).toBe(0);
+    });
+  }
+
+  for (const strength of [0.5, 2, 4]) {
+    test(`is so many times as bright, and ends at the same place: ${strength}`, () => {
+      const { right } = glowOf("outer_glow of size 20");
+      isTheSame(
+        glowOf(`outer_glow of strength ${strength}`).right.map(
+          // What it is compared with is rounded, and that is multiplied too.
+          (alpha) => alpha / Math.max(strength, 1),
+        ),
+        right.map(
+          (alpha) => Math.min(alpha * strength, 255) / Math.max(strength, 1),
+        ),
+      );
+    });
+  }
+
+  for (const [name, before] of [
+    ["without a size", "original"],
+    ["without strength", "original"],
+    ["without a size, half transparent", "half transparent colour, small"],
+  ] as const) {
+    test(`changes nothing ${name}`, () => {
+      expect(differing(draw(before), draw(`outer_glow ${name}`), 0)).toBe(0);
+    });
+  }
+
+  test("is weaker around what is half transparent, and shows through it", () => {
+    const whole = glowOf("outer_glow of size 20").right;
+    const name = "outer_glow of a half transparent colour";
+    isTheSame(
+      glowOf(name).right,
+      whole.map((alpha) => alpha / 2),
+    );
+    expect(Math.abs(alphaAt(draw(name), 150, 100) - 192)).toBeLessThanOrEqual(
+      ROUNDING,
+    );
+    addsNoLight(name);
+  });
+
+  test("shows on the screen as it is exported, fuller and in another colour", () => {
+    const { picture, screen } = drawings["outer_glow-full"]!;
+    const onBlack = picture.pixels.map((value, i) => (i % 4 === 3 ? 255 : value));
+    expect(
+      differing({ ...picture, pixels: onBlack }, screen, COLOUR_TOLERANCE),
+    ).toBeLessThanOrEqual(PIXEL_TOLERANCE);
+    addsNoLight("outer_glow-full");
   });
 });
 

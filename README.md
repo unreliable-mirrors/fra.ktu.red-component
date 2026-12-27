@@ -38,8 +38,8 @@ bun run test:pictures   # writes the reference pictures again
 
 ### Places in a shader
 
-A shader gets a picture of only the visible part of its layer, with room around it when an Outer Stroke or a
-Drop Shadow needs that. They ask for it through `padding`, and `helpers/room.ts` counts it for the shaders on the scene.
+A shader gets a picture of only the visible part of its layer, with room around it when an Outer Stroke, a
+Drop Shadow or an Outer Glow needs that. They ask for it through `padding`, and `helpers/room.ts` counts it for the shaders on the scene.
 `place.frag`, which is in front of every shader too, has what stays in place all the same:
 
 - `pixelAt(vTextureCoord)` is the pixel counted from the corner of the layer, or of the scene for a shader on the scene.
@@ -50,7 +50,7 @@ Drop Shadow needs that. They ask for it through `padding`, and `helpers/room.ts`
   `clipToViewport` to false, see Kaleidoscope.
 
 `BlurredAlpha` gives the shape of the picture, blurred as far as you like at little cost, for whatever lies around it.
-See Drop Shadow.
+`ShapeBehindShader` puts that shape behind the picture, in one colour: see Drop Shadow and Outer Glow.
 
 ### Earlier pictures
 

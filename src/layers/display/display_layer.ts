@@ -122,6 +122,10 @@ import {
   type DropShadowShaderState,
 } from "../shaders/drop_shadow/drop_shadow_shader.js";
 import {
+  OuterGlowShader,
+  type OuterGlowShaderState,
+} from "../shaders/outer_glow/outer_glow_shader.js";
+import {
   StrobeShader,
   type StrobeShaderState,
 } from "../shaders/strobe/strobe_shader.js";
@@ -479,6 +483,13 @@ export abstract class DisplayLayer extends BaseLayer {
             layer = new KaleidoscopeShader(
               this.sceneStateId,
               shader as KaleidoscopeShaderState,
+              this.sceneStateId + ".layers.!" + this._state.id + ".shaders",
+            );
+            break;
+          case "outer_glow":
+            layer = new OuterGlowShader(
+              this.sceneStateId,
+              shader as OuterGlowShaderState,
               this.sceneStateId + ".layers.!" + this._state.id + ".shaders",
             );
             break;

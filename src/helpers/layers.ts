@@ -38,7 +38,8 @@ export type ShaderType =
   | "movement_extraction"
   | "rgblend"
   | "dual_recolour"
-  | "kaleidoscope";
+  | "kaleidoscope"
+  | "outer_glow";
 export type ModulatorType = "lfo" | "random" | "ring" | "compressor";
 
 export const AVAILABLE_LAYERS: LayerType[] = ["background", "video", "camera"];
@@ -82,6 +83,7 @@ export const AVAILABLE_SHADERS: ShaderType[] = [
   "rgblend",
   "dual_recolour",
   "kaleidoscope",
+  "outer_glow",
 ];
 export const AVAILABLE_MODULATORS: ModulatorType[] = [
   "lfo",
@@ -117,6 +119,7 @@ export const CATEGORIZED_SHADERS: Record<string, ShaderType[]> = {
     "primary_dithering",
     "outer_stroke",
     "drop_shadow",
+    "outer_glow",
     "halftone",
     "rainbow_halo",
     "moire",
