@@ -1081,7 +1081,30 @@ const blends: Record<string, SceneRequest> = {
   },
 };
 
+/** What gives colours below 0, above 1 and brighter than alpha, and something after it that would show them. */
+export const BEYOND: Record<string, ShaderRequest[]> = {
+  "strong contrast": [{ type: "adjustment", contrast: 3 }, { type: "blur" }],
+  "strong saturation": [{ type: "adjustment", saturation: 3 }, { type: "bnw" }],
+  "too much of a shader": [
+    { type: "adjustment", brightness: 4, ...ALL_OF_ALPHA, redDryWet: -0.5, greenDryWet: 1.5 },
+    { type: "blur" },
+  ],
+  "alpha above 1": [
+    { type: "adjustment", alpha: 2 },
+    { type: "adjustment", alpha: 0.5 },
+  ],
+};
+
 export const CHECK_SCENES: Record<string, SceneRequest> = {
+  ...Object.fromEntries(
+    Object.entries(BEYOND).flatMap(([name, shaders]) => {
+      const scene = { layers: [{ picture: TEST_PICTURE }], shaders };
+      return [
+        [name, scene],
+        [`${name} in floats`, { ...scene, floats: true }],
+      ];
+    }),
+  ),
   ...perShader((type) => old(type), "in an old file"),
   "luma_key in an old file": old("luma_key", { threshold: 0.4 }),
   "luma_key with one threshold": sceneOf("luma_key", {

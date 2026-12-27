@@ -1,5 +1,5 @@
 // Runs in the browser: one viewer, which is given one scene after the other.
-import { Assets, Rectangle, Ticker, type Application } from "pixi.js";
+import { Assets, Rectangle, TexturePool, Ticker, type Application } from "pixi.js";
 import * as library from "../../dist/index.js";
 import type { Moment, SceneRequest } from "./browser.ts";
 
@@ -126,6 +126,7 @@ const draw = async (request: SceneRequest) => {
     if (request.sameIds) nextId = firstId;
   }
   seed = request.seed ?? SEED;
+  TexturePool.textureOptions.format = request.floats ? "rgba16float" : undefined;
   store.setStore(`instances.${SCENE}.elapsedTime`, (request.time ?? 0) * 1000);
   const { width, height } = application().canvas;
   const scene = emptyScene(width, height);

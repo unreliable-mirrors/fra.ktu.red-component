@@ -41,6 +41,8 @@ export type SceneRequest = {
   over?: SceneRequest;
   /** Its things have the ids of those that were open before. */
   sameIds?: boolean;
+  /** What one shader gives to the next is kept in 16-bit floats, as an app can ask for. */
+  floats?: boolean;
   /** With its shaders from the start, as a file is opened. Otherwise they are added to what is already drawn. */
   opened?: boolean;
   /** Its things lack these fields, as in a file from before they were added. */

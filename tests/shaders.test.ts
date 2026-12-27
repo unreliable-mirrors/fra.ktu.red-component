@@ -14,6 +14,7 @@ import {
   type Picture,
 } from "./support/picture.ts";
 import {
+  BEYOND,
   BLENDED,
   BLENDS,
   CHECK_SCENES,
@@ -261,6 +262,16 @@ describe("other values", () => {
 
     test(`give a half transparent picture the same colours: ${name}`, () => {
       looksTheSameHalfTransparent(name);
+    });
+  }
+});
+
+describe("the next shader gets the same in floats as in 8 bits", () => {
+  for (const name in BEYOND) {
+    test(name, () => {
+      const inFloats = draw(`${name} in floats`);
+      expect(differing(inFloats, original, ROUNDING)).toBeGreaterThan(1000);
+      expect(differing(inFloats, draw(name), ROUNDING)).toBeLessThanOrEqual(PIXEL_TOLERANCE);
     });
   }
 });
