@@ -20,6 +20,7 @@ import {
   LUMA_KEYS,
   OTHER_VALUES,
   REFERENCE_SCENES,
+  SEEDS,
   STROKES,
 } from "./support/scenes.ts";
 
@@ -934,6 +935,81 @@ describe("a grid stays in place", () => {
         INSIDE,
       );
       expect(count).toBe(0);
+    });
+  }
+});
+
+describe("noise is even, whatever it begins with", () => {
+  const SIZE = 50;
+
+  /**
+   * How much the noise at a pixel says about that at another one, up to 2 pixels away: 0 for nothing, 1 for everything.
+   * It is the most that is found in any square of the first `rows`, as rings are only in some places.
+   */
+  const alike = (noisy: Picture, plain: Picture, rows: number): number => {
+    let most = 0;
+    for (let top = 0; top < rows; top += SIZE) {
+      for (let left = 0; left < noisy.width; left += SIZE) {
+        const at = (x: number, y: number) => {
+          const i = ((top + y) * noisy.width + left + x) * 4;
+          return noisy.pixels[i]! - plain.pixels[i]!;
+        };
+        let sum = 0;
+        let squares = 0;
+        for (let y = 0; y < SIZE; y++) {
+          for (let x = 0; x < SIZE; x++) {
+            sum += at(x, y);
+            squares += at(x, y) ** 2;
+          }
+        }
+        const average = sum / SIZE ** 2;
+        const spread = squares / SIZE ** 2 - average ** 2;
+        // The same everywhere is no noise at all.
+        if (spread === 0) return 1;
+        for (let dy = 1; dy <= 2; dy++) {
+          for (let dx = -2; dx <= 2; dx++) {
+            let together = 0;
+            let count = 0;
+            for (let y = 0; y < SIZE - dy; y++) {
+              for (let x = Math.max(0, -dx); x < SIZE - Math.max(0, dx); x++) {
+                together +=
+                  (at(x, y) - average) * (at(x + dx, y + dy) - average);
+                count++;
+              }
+            }
+            most = Math.max(most, Math.abs(together / count / spread));
+          }
+        }
+      }
+    }
+    return most;
+  };
+
+  for (const seed of SEEDS) {
+    for (const [type, plain, rows] of [
+      ["montecarlo", "one colour everywhere", 200],
+      // Below these are its discs.
+      ["scramble", "mask picture", 50],
+      ["hnoise", "one colour everywhere", 200],
+    ] as const) {
+      test(`${type} has no rings: ${seed}`, () => {
+        expect(
+          alike(draw(`${type} that begins with ${seed}`), draw(plain), rows),
+        ).toBeLessThan(0.15);
+      });
+    }
+
+    test(`montecarlo takes as many pixels as it should: ${seed}`, () => {
+      for (const [name, strength] of [
+        ["montecarlo", 0.5],
+        ["little montecarlo", 0.1],
+      ] as const) {
+        const { width, height, pixels } = draw(`${name} that begins with ${seed}`);
+        const taken = pixels.filter((value, i) => i % 4 === 3 && value === 0);
+        expect(
+          Math.abs(taken.length / width / height - strength),
+        ).toBeLessThan(0.01);
+      }
     });
   }
 });

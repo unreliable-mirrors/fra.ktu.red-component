@@ -33,6 +33,8 @@ export type SceneRequest = {
   /** Over the whole scene. */
   shaders?: ShaderRequest[];
   modulators?: ModulatorRequest[];
+  /** What the noise begins with, from 0 to 1, instead of what it is for the other scenes. */
+  seed?: number;
   /** This one was open before, and this scene takes its place. */
   over?: SceneRequest;
   /** Its things have the ids of those that were open before. */

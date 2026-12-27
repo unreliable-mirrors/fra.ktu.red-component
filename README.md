@@ -46,6 +46,12 @@ A shader gets a picture of only the visible part of its layer, with room around 
 - `coordOf(pixel)` is the way back, for reading the texture there.
 - `insideArea(coord)` is for whatever reads around a pixel: beyond an edge it gives the edge.
 
+### Noise
+
+`randomAt(place)` in `noise.frag` gives three random numbers for a pixel, a cell or a line, and others whenever `uTime`
+changes. A shader that needs it puts it before its own code (`noise + fragment`, see Montecarlo), and then writes to
+`finalColor` instead of `gl_FragColor`.
+
 ### Colours in a shader
 
 The colours in a texture are multiplied by alpha. `premultiplied.frag` is put in front of every shader, and has what

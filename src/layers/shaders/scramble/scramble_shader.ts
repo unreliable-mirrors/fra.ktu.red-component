@@ -1,6 +1,7 @@
 import type { UniformData } from "pixi.js";
 import { getCount } from "../../../helpers/ids.js";
 import { ShaderLayer, type ShaderLayerState } from "../shader_layer.js";
+import noise from "../noise.frag?raw";
 import fragment from "./scramble_shader.frag?raw";
 
 export type ScrambleShaderState = ShaderLayerState & {
@@ -9,7 +10,7 @@ export type ScrambleShaderState = ShaderLayerState & {
 
 export class ScrambleShader extends ShaderLayer {
   declare _state: ScrambleShaderState;
-  fragment: string = fragment;
+  fragment: string = noise + fragment;
 
   static getDefaultState(sceneStateId: string): ScrambleShaderState {
     return {

@@ -1,6 +1,7 @@
 import type { UniformData } from "pixi.js";
 import { getCount } from "../../../helpers/ids.js";
 import { ShaderLayer, type ShaderLayerState } from "../shader_layer.js";
+import noise from "../noise.frag?raw";
 import fragment from "./hnoise_shader.frag?raw";
 
 export type HNoiseShaderState = ShaderLayerState & {
@@ -12,7 +13,7 @@ export type HNoiseShaderState = ShaderLayerState & {
 
 export class HNoiseShader extends ShaderLayer {
   declare _state: HNoiseShaderState;
-  fragment: string = fragment;
+  fragment: string = noise + fragment;
 
   static getDefaultState(sceneStateId: string): HNoiseShaderState {
     return {

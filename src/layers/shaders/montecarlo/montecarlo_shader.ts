@@ -1,6 +1,7 @@
 import type { UniformData } from "pixi.js";
 import { getCount } from "../../../helpers/ids.js";
 import { ShaderLayer, type ShaderLayerState } from "../shader_layer.js";
+import noise from "../noise.frag?raw";
 import fragment from "./montecarlo_shader.frag?raw";
 
 export type MontecarloShaderState = ShaderLayerState & {
@@ -10,7 +11,7 @@ export type MontecarloShaderState = ShaderLayerState & {
 
 export class MontecarloShader extends ShaderLayer {
   declare _state: MontecarloShaderState;
-  fragment: string = fragment;
+  fragment: string = noise + fragment;
 
   static getDefaultState(sceneStateId: string): MontecarloShaderState {
     return {

@@ -1,20 +1,12 @@
-precision highp float;
 in vec2 vTextureCoord;
 
 uniform sampler2D uTexture;
 
 uniform float uNoiseSize;
-uniform float uTime;
 uniform float uStrength;
 uniform float uLineThickness;
 uniform int uNegative;
 uniform vec4 uDryWet;
-
-float PHI = 1.61803398874989484820459;  // Φ = Golden Ratio   
-
-float gold_noise(vec2 xy, float seed){
-    return fract(tan(distance(xy*PHI, xy)*seed)*xy.x);
-}
 
 vec2 pixelate(vec2 coord, float uNoiseSize, float uLineThickness)
 {
@@ -25,10 +17,12 @@ void main(){
     vec4 oTex = texture(uTexture, vTextureCoord);
 
     vec2 pixelCoord = pixelAt(vTextureCoord);
-    float rowNoiseSize = gold_noise(vec2(floor(pixelCoord.y/uLineThickness)+1080.0, floor(pixelCoord.y/uLineThickness))+1080.0, uTime+2.0)*uNoiseSize;
+    float line = floor(pixelCoord.y / uLineThickness);
+    float rowNoiseSize = randomAt(vec2(0.0, line)).z*uNoiseSize;
     vec2 newCoord = pixelate(pixelCoord, rowNoiseSize, uLineThickness);
-    float factor = gold_noise(newCoord, uTime+0.0);
-    float elegible = gold_noise(newCoord, uTime+1.0);
+    vec3 random = randomAt(vec2(floor(pixelCoord.x / rowNoiseSize), line));
+    float factor = random.x;
+    float elegible = random.y;
     
     vec4 tex = oTex;
     if(pixelCoord.x >= newCoord.x - (rowNoiseSize * factor) && pixelCoord.x <= newCoord.x + (rowNoiseSize * factor) && 
@@ -47,5 +41,5 @@ void main(){
     }
     
     //DRY/WET
-    gl_FragColor = dryWet(oTex, tex, uDryWet);
+    finalColor = dryWet(oTex, tex, uDryWet);
 }

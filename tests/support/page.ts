@@ -7,7 +7,9 @@ const SCENE = "scene";
 const store = library.DataStore.getInstance();
 
 // Whatever the library picks at random is this: the seed of the noise, and any default that a scene doesn't fix.
-Math.random = () => 0.4;
+const SEED = 0.4;
+let seed = SEED;
+Math.random = () => seed;
 
 let now = 0;
 let nextId = 1;
@@ -108,6 +110,7 @@ const draw = async (request: SceneRequest) => {
     await draw(request.over);
     if (request.sameIds) nextId = firstId;
   }
+  seed = request.seed ?? SEED;
   const { width, height } = application().canvas;
   const scene = emptyScene(width, height);
   const ids = request.layers.map(() => nextId++);

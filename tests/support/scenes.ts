@@ -313,6 +313,29 @@ const movedGrids = (type: string): Record<string, SceneRequest> => {
   };
 };
 
+/** Noise that shows how large its numbers are, and the picture it is on. */
+const NOISES: Record<string, [picture: string, fields: object]> = {
+  montecarlo: [FLAT_PICTURE, { strength: 0.5 }],
+  scramble: [MASK_PICTURE, { range: 10 }],
+  hnoise: [FLAT_PICTURE, { noiseSize: 3, strength: 1, negative: true }],
+};
+/** What the noise begins with. With the lower ones it had rings in it once. */
+export const SEEDS = [0, 0.0001, 0.001, 0.002, 0.005, 0.01, 0.03, 0.7];
+const noises = Object.fromEntries(
+  SEEDS.flatMap((seed) => [
+    ...Object.entries(NOISES).map(
+      ([type, [picture, fields]]): [string, SceneRequest] => [
+        `${type} that begins with ${seed}`,
+        { ...sceneOf(type, fields, picture), seed },
+      ],
+    ),
+    [
+      `little montecarlo that begins with ${seed}`,
+      { ...sceneOf("montecarlo", {}, FLAT_PICTURE), seed },
+    ],
+  ]),
+);
+
 /** What draws lines, after blocks of 4 pixels. Each line is as thick as a block. */
 export const LINES: Record<string, object> = {
   hlines: { distance: 8, thickness: 4 },
@@ -575,6 +598,7 @@ export const CHECK_SCENES: Record<string, SceneRequest> = {
   ),
   ...Object.assign({}, ...AVAILABLE_SHADERS.map(withRoom)),
   ...Object.assign({}, ...Object.keys(GRIDS).map(movedGrids)),
+  ...noises,
   ...linesOnBlocks,
   "hlines of 8 and 4": small("hlines", LINES.hlines!),
   "vlines of 8 and 4": small("vlines", LINES.vlines!),
