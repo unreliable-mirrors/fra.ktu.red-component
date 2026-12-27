@@ -129,6 +129,10 @@ import {
   OnionSkinShader,
   type OnionSkinShaderState,
 } from "../shaders/onion_skin/onion_skin_shader.js";
+import {
+  AntialiasShader,
+  type AntialiasShaderState,
+} from "../shaders/antialias/antialias_shader.js";
 
 /** Too small to be seen. */
 const SMALLEST_SCALE = 1e-6;
@@ -424,6 +428,13 @@ export abstract class DisplayLayer extends BaseLayer {
             layer = new StrobeShader(
               this.sceneStateId,
               shader as StrobeShaderState,
+              this.sceneStateId + ".layers.!" + this._state.id + ".shaders",
+            );
+            break;
+          case "antialias":
+            layer = new AntialiasShader(
+              this.sceneStateId,
+              shader as AntialiasShaderState,
               this.sceneStateId + ".layers.!" + this._state.id + ".shaders",
             );
             break;

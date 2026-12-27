@@ -4,10 +4,12 @@ import { resolve } from "node:path";
 import { AVAILABLE_SHADERS, CATEGORIZED_SHADERS } from "../dist/index.js";
 import { drawScenes } from "./support/browser.ts";
 import {
+  belowSlope,
   differences,
   fromPng,
   overSquares,
   paintDifference,
+  SLOPES,
   toPng,
   type Picture,
 } from "./support/picture.ts";
@@ -18,6 +20,7 @@ import {
   KEEP_ONE_COLOUR,
   LINES,
   LUMA_KEYS,
+  NOTHING_TO_SMOOTH,
   OTHER_VALUES,
   REFERENCE_SCENES,
   SAME_ONIONS,
@@ -108,6 +111,7 @@ const CHANGES_NOTHING = ["adjustment", "light_split", "onion_skin"];
 /** How far these move or spread colours, in pixels, so what is transparent can get some of them. */
 const REACH: Record<string, number> = {
   anaglyph: 10,
+  antialias: 1,
   blur: 5,
   crosses: 10,
   drop_shadow: 18,
@@ -1005,6 +1009,94 @@ describe("strobe", () => {
   test("lets the layer below show while it is transparent", () => {
     expect(
       differing(original, draw("strobe, transparent, above another layer"), 0),
+    ).toBe(0);
+  });
+});
+
+describe("antialias", () => {
+  /**
+   * How far a channel is from what it would be if every pixel had as much of each side as the line gives it. Squared, as one
+   * pixel that is all wrong is seen more than two that are half wrong.
+   */
+  const errorOf = (
+    picture: Picture,
+    slope: number,
+    channel: number,
+    above: number,
+  ): number => {
+    let sum = 0;
+    for (let y = 0; y < picture.height; y++) {
+      for (let x = 0; x < picture.width; x++) {
+        const below = belowSlope(slope, x, y);
+        const value = picture.pixels[(y * picture.width + x) * 4 + channel]!;
+        sum += (value - 255 * below - above * (1 - below)) ** 2;
+      }
+    }
+    return sum;
+  };
+
+  for (const slope of SLOPES) {
+    test(`smooths a slope of ${slope} as the line runs`, () => {
+      const name = `a slope of ${slope}`;
+      expect(errorOf(draw(`antialias of ${name}`), slope, 0, 0)).toBeLessThan(
+        0.6 * errorOf(draw(name), slope, 0, 0),
+      );
+    });
+
+    test(`smooths an edge of alpha without a fringe: a slope of ${slope}`, () => {
+      const name = `a slope of ${slope} with nothing above`;
+      const drawn = draw(`antialias of ${name}`);
+      expect(errorOf(drawn, slope, 3, 0)).toBeLessThan(
+        0.6 * errorOf(draw(name), slope, 3, 0),
+      );
+      let otherColours = 0;
+      for (let i = 0; i < drawn.pixels.length; i += 4) {
+        const [red, green, blue, alpha] = drawn.pixels.slice(i, i + 4);
+        otherColours += Number(
+          Math.abs(red! - alpha!) > 1 ||
+            Math.abs(green! - (alpha! * 140) / 255) > 1 ||
+            blue! > 0,
+        );
+      }
+      expect(otherColours).toBe(0);
+    });
+  }
+
+  for (const name in NOTHING_TO_SMOOTH) {
+    test(`leaves ${name} as it is`, () => {
+      expect(differing(draw(name), draw(`antialias of ${name}`), 0)).toBe(0);
+    });
+  }
+
+  test("leaves gradients as they are", () => {
+    // The greys, without the edge below them.
+    const greys = (picture: Picture): Picture => ({
+      width: picture.width,
+      height: 39,
+      pixels: picture.pixels.slice(0, 39 * picture.width * 4),
+    });
+    expect(differing(greys(original), greys(draw("antialias")), 0)).toBe(0);
+  });
+
+  test("changes nothing at strength 0, and half as much at 0.5", () => {
+    expect(differing(original, draw("antialias of strength 0"), 0)).toBe(0);
+    const all = draw("antialias").pixels;
+    const halfway = {
+      ...original,
+      pixels: original.pixels.map((value, i) => (value + all[i]!) / 2),
+    };
+    expect(
+      differing(halfway, draw("antialias of strength 0.5"), ROUNDING),
+    ).toBe(0);
+  });
+
+  test("leaves what differs by less than the threshold", () => {
+    expect(
+      differing(
+        draw(`a slope of ${SLOPES[0]}`),
+        draw("antialias below its threshold"),
+        0,
+      ),
     ).toBe(0);
   });
 });

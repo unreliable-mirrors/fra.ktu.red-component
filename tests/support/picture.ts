@@ -128,6 +128,38 @@ export const paintRectangle = (): Buffer =>
       : TRANSPARENT,
   );
 
+/** How many pixels each edge goes down for each one to the right. The last one is nearly upright. */
+export const SLOPES = [1, 0.4, 0.13, 5];
+
+/** How much of a pixel is below a line with this slope through the middle, from 0 to 1. */
+export const belowSlope = (slope: number, x: number, y: number): number => {
+  const PARTS = 16;
+  let below = 0;
+  for (let i = 0; i < PARTS * PARTS; i++) {
+    const right = x + ((i % PARTS) + 0.5) / PARTS - WIDTH / 2;
+    const down = y + (Math.floor(i / PARTS) + 0.5) / PARTS - HEIGHT / 2;
+    below += Number(down > slope * right);
+  }
+  return below / PARTS ** 2;
+};
+
+/** Orange below a line with this slope, and blue or nothing above it, in whole pixels. */
+export const paintSlope = (slope: number, transparent: boolean): Buffer =>
+  paint((x, y) =>
+    y + 0.5 - HEIGHT / 2 > slope * (x + 0.5 - WIDTH / 2)
+      ? [255, 140, 0, 255]
+      : transparent
+        ? TRANSPARENT
+        : [0, 60, 255, 255],
+  );
+
+/** As fine as it gets: black and white pixels in turn, or single white ones with black around them. */
+export const paintFineTexture = (single: boolean): Buffer =>
+  paint((x, y) => {
+    const white = single ? x % 2 === 0 && y % 2 === 0 : (x + y) % 2 === 0;
+    return white ? [255, 255, 255, 255] : [0, 0, 0, 255];
+  });
+
 /** As it is seen over the grey squares that stand for transparent. */
 export const overSquares = (picture: Picture): Picture => {
   const pixels = new Uint8Array(picture.pixels.length);

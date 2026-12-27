@@ -136,6 +136,10 @@ import {
   OnionSkinShader,
   type OnionSkinShaderState,
 } from "../layers/shaders/onion_skin/onion_skin_shader.js";
+import {
+  AntialiasShader,
+  type AntialiasShaderState,
+} from "../layers/shaders/antialias/antialias_shader.js";
 
 export const subscribeToShaderUpdates = (sceneStateId: string) => {
   DataStore.getInstance().setStore(
@@ -406,6 +410,13 @@ export const subscribeToShaderUpdates = (sceneStateId: string) => {
               shaderInstance = new StrobeShader(
                 sceneStateId,
                 shader as StrobeShaderState,
+                sceneStateId + ".shaders",
+              );
+              break;
+            case "antialias":
+              shaderInstance = new AntialiasShader(
+                sceneStateId,
+                shader as AntialiasShaderState,
                 sceneStateId + ".shaders",
               );
               break;

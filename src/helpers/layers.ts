@@ -33,7 +33,8 @@ export type ShaderType =
   | "moire"
   | "drop_shadow"
   | "onion_skin"
-  | "strobe";
+  | "strobe"
+  | "antialias";
 export type ModulatorType = "lfo" | "random" | "ring" | "compressor";
 
 export const AVAILABLE_LAYERS: LayerType[] = ["background", "video", "camera"];
@@ -72,6 +73,7 @@ export const AVAILABLE_SHADERS: ShaderType[] = [
   "drop_shadow",
   "onion_skin",
   "strobe",
+  "antialias",
 ];
 export const AVAILABLE_MODULATORS: ModulatorType[] = [
   "lfo",
@@ -94,7 +96,7 @@ export const CATEGORIZED_SHADERS: Record<string, ShaderType[]> = {
     "adjustment",
     "bichromatic_split",
   ],
-  distortion: ["montecarlo", "pixelate", "scramble", "blur", "hsb_blur"],
+  distortion: ["montecarlo", "pixelate", "scramble", "blur", "hsb_blur", "antialias"],
   stylize: [
     "anaglyph",
     "crosses",

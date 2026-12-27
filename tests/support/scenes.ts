@@ -8,11 +8,14 @@ import type {
 import {
   paintColours,
   paintDisc,
+  paintFineTexture,
   paintFlatPicture,
   paintMaskPicture,
   paintRectangle,
+  paintSlope,
   paintTestPicture,
   paintTwoColours,
+  SLOPES,
 } from "./picture.ts";
 
 const asAddress = (png: Buffer) =>
@@ -30,6 +33,8 @@ const RECTANGLE = asAddress(paintRectangle());
 const TWO_REDS = asAddress(paintTwoColours([230, 20, 50], [230, 50, 20]));
 const RED_AND_CYAN = asAddress(paintTwoColours([255, 0, 0], [0, 255, 255]));
 const DISC = asAddress(paintDisc());
+const PIXELS_IN_TURN = asAddress(paintFineTexture(false));
+const SINGLE_PIXELS = asAddress(paintFineTexture(true));
 const GREY_AND_BLUE = asAddress(paintTwoColours([128, 128, 128], [0, 0, 255]));
 const SMALL_GIF =
   "data:image/gif;base64,R0lGODlhAgACAIAAAAAAAP8AACwAAAAAAgACAAACAwQABQA7";
@@ -165,6 +170,10 @@ export const REFERENCE_SCENES: Record<string, SceneRequest> = {
     mode: "transparent",
   }),
   "moire-displace": sceneOf("moire", { strength: 0.5, mode: "displace" }),
+  "antialias-posterize": {
+    layers: [{ picture: TEST_PICTURE }],
+    shaders: [{ type: "posterize" }, { type: "antialias" }],
+  },
   "drop_shadow-colour": sceneOf("drop_shadow", {
     angle: 200,
     distance: 15,
@@ -317,6 +326,7 @@ const small = (type: string, fields: object): SceneRequest => ({
 /** What these make of one colour is that same colour, also at the edges, whatever they read around a pixel. */
 export const KEEP_ONE_COLOUR: Record<string, object> = {
   anaglyph: { pixelSize: 10 },
+  antialias: {},
   blur: { radius: 10 },
   crosses: { gridSize: 37, crossSize: 40, lineThickness: 80 },
   hnoise: { noiseSize: 40, lineThickness: 4, strength: 1 },
@@ -714,6 +724,29 @@ const strobes = Object.fromEntries(
   ),
 );
 
+/** Pictures whose edges, if they have any, are straight, or as fine as the pixels. */
+export const NOTHING_TO_SMOOTH: Record<string, string> = {
+  "a flat picture": FLAT_PICTURE,
+  "an upright edge": RED_AND_CYAN,
+  "a rectangle with nothing around it": RECTANGLE,
+  "pixels in turn": PIXELS_IN_TURN,
+  "single pixels": SINGLE_PIXELS,
+};
+
+const slopes = Object.fromEntries(
+  SLOPES.flatMap((slope) =>
+    [false, true].flatMap((transparent): [string, SceneRequest][] => {
+      const picture = asAddress(paintSlope(slope, transparent));
+      const name = `a slope of ${slope}${transparent ? " with nothing above" : ""}`;
+      return [
+        [name, { layers: [{ picture }] }],
+        [`antialias of ${name}`, sceneOf("antialias", {}, picture)],
+      ];
+    }),
+  ),
+);
+const SLOPE = asAddress(paintSlope(SLOPES[0]!, false));
+
 /** The upper one covers the middle of the lower one. */
 const twoLayers = (
   lower: Partial<LayerRequest> = {},
@@ -1061,6 +1094,20 @@ export const CHECK_SCENES: Record<string, SceneRequest> = {
     ],
     time: TIMES.strobe,
   },
+  ...slopes,
+  "antialias of strength 0": sceneOf("antialias", { strength: 0 }),
+  "antialias of strength 0.5": sceneOf("antialias", { strength: 0.5 }),
+  "antialias below its threshold": sceneOf(
+    "antialias",
+    { threshold: 1 },
+    SLOPE,
+  ),
+  ...Object.fromEntries(
+    Object.entries(NOTHING_TO_SMOOTH).flatMap(([name, picture]) => [
+      [name, { layers: [{ picture }] }],
+      [`antialias of ${name}`, sceneOf("antialias", {}, picture)],
+    ]),
+  ),
   "halftone of greys": halftone(MASK_PICTURE),
   "halftone of greys, soft": halftone(MASK_PICTURE, {}, { softness: 1 }),
   "halftone of greys, cmyk": halftone(MASK_PICTURE, {}, { mode: "cmyk" }),
