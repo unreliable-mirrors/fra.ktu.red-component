@@ -152,6 +152,10 @@ import {
   DualRecolourShader,
   type DualRecolourShaderState,
 } from "../layers/shaders/dual_recolour/dual_recolour_shader.js";
+import {
+  KaleidoscopeShader,
+  type KaleidoscopeShaderState,
+} from "../layers/shaders/kaleidoscope/kaleidoscope_shader.js";
 
 export const subscribeToShaderUpdates = (sceneStateId: string) => {
   DataStore.getInstance().setStore(
@@ -450,6 +454,13 @@ export const subscribeToShaderUpdates = (sceneStateId: string) => {
               shaderInstance = new DualRecolourShader(
                 sceneStateId,
                 shader as DualRecolourShaderState,
+                sceneStateId + ".shaders",
+              );
+              break;
+            case "kaleidoscope":
+              shaderInstance = new KaleidoscopeShader(
+                sceneStateId,
+                shader as KaleidoscopeShaderState,
                 sceneStateId + ".shaders",
               );
               break;

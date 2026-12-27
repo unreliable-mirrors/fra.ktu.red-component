@@ -145,6 +145,10 @@ import {
   DualRecolourShader,
   type DualRecolourShaderState,
 } from "../shaders/dual_recolour/dual_recolour_shader.js";
+import {
+  KaleidoscopeShader,
+  type KaleidoscopeShaderState,
+} from "../shaders/kaleidoscope/kaleidoscope_shader.js";
 
 /** Too small to be seen. */
 const SMALLEST_SCALE = 1e-6;
@@ -468,6 +472,13 @@ export abstract class DisplayLayer extends BaseLayer {
             layer = new DualRecolourShader(
               this.sceneStateId,
               shader as DualRecolourShaderState,
+              this.sceneStateId + ".layers.!" + this._state.id + ".shaders",
+            );
+            break;
+          case "kaleidoscope":
+            layer = new KaleidoscopeShader(
+              this.sceneStateId,
+              shader as KaleidoscopeShaderState,
               this.sceneStateId + ".layers.!" + this._state.id + ".shaders",
             );
             break;

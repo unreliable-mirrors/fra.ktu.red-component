@@ -173,6 +173,10 @@ export const paintSlope = (slope: number, transparent: boolean): Buffer =>
         : [0, 60, 255, 255],
   );
 
+/** The colour says where it is from: redder to the right, and greener further down. */
+export const paintPlaces = (): Buffer =>
+  paint((x, y) => [(255 * (x + 0.5)) / WIDTH, (255 * (y + 0.5)) / HEIGHT, 128, 255]);
+
 /** As fine as it gets: black and white pixels in turn, or single white ones with black around them. */
 export const paintFineTexture = (single: boolean): Buffer =>
   paint((x, y) => {

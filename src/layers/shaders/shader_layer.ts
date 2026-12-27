@@ -110,9 +110,13 @@ export abstract class ShaderLayer extends BaseLayer {
     filterManager.applyFilter(this.shader, input, output, clearMode);
   }
 
+  protected isOnScene(): boolean {
+    return this.owner === this.sceneStateId + ".shaders";
+  }
+
   /** The layer that the shader is on, or nothing if it is on the whole scene. */
   protected getOwnLayer(): DisplayLayer | undefined {
-    return this.owner === this.sceneStateId + ".shaders"
+    return this.isOnScene()
       ? undefined
       : DataStore.getInstance().getStore(
           "instances." + this.owner.slice(0, -".shaders".length),

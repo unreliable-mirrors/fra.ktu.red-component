@@ -20,8 +20,10 @@ import {
   BLENDED,
   BLENDS,
   CHECK_SCENES,
+  FLAT_LAYERS,
   GRIDS,
   HALO_ARMS,
+  KALEIDOSCOPES,
   KEEP_ONE_COLOUR,
   LINES,
   LUMA_KEYS,
@@ -207,15 +209,18 @@ describe("every shader", () => {
       expect(differing(halfway, draw(`${type} half on`), ROUNDING)).toBe(0);
     });
 
-    test(`${type} keeps transparent transparent`, () => {
-      const places = transparentPixels(original, REACH[type] ?? 0);
-      expect(places.length).toBeGreaterThan(1000);
-      const { pixels } = draw(type);
-      const coloured = places.filter((i) =>
-        [0, 1, 2, 3].some((channel) => pixels[i * 4 + channel]! > ROUNDING),
-      );
-      expect(coloured.length).toBe(0);
-    });
+    // It takes every pixel from elsewhere: see kaleidoscope below.
+    if (type !== "kaleidoscope") {
+      test(`${type} keeps transparent transparent`, () => {
+        const places = transparentPixels(original, REACH[type] ?? 0);
+        expect(places.length).toBeGreaterThan(1000);
+        const { pixels } = draw(type);
+        const coloured = places.filter((i) =>
+          [0, 1, 2, 3].some((channel) => pixels[i * 4 + channel]! > ROUNDING),
+        );
+        expect(coloured.length).toBe(0);
+      });
+    }
 
     test(`${type} adds no light`, () => {
       addsNoLight(type);
@@ -1358,6 +1363,214 @@ describe("dual_recolour", () => {
         expect(Math.abs(value - all[x]![channel]!)).toBeLessThanOrEqual(8);
       });
     });
+  });
+});
+
+describe("kaleidoscope", () => {
+  const { width, height } = original;
+
+  /** Between the four pixels around a place. */
+  const between = (picture: Picture, x: number, y: number, channel: number): number => {
+    const column = Math.max(0, Math.min(width - 2, Math.floor(x - 0.5)));
+    const row = Math.max(0, Math.min(height - 2, Math.floor(y - 0.5)));
+    const [right, down] = [x - 0.5 - column, y - 0.5 - row];
+    const at = (x: number, y: number) =>
+      picture.pixels[(y * width + x) * 4 + channel]!;
+    return (
+      (at(column, row) * (1 - right) + at(column + 1, row) * right) * (1 - down) +
+      (at(column, row + 1) * (1 - right) + at(column + 1, row + 1) * right) * down
+    );
+  };
+
+  /** Counts the places that aren't like the one that `other` gives for them, if that is in the scene. */
+  const unlike = (
+    a: Picture,
+    b: Picture,
+    other: (x: number, y: number) => [x: number, y: number] | undefined,
+    tolerance: number,
+  ): { compared: number; differ: number } => {
+    let compared = 0;
+    let differ = 0;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const place = other(x + 0.5, y + 0.5);
+        if (!place) continue;
+        const [toX, toY] = place;
+        if (toX < 1 || toY < 1 || toX > width - 1 || toY > height - 1) continue;
+        compared++;
+        differ += Number(
+          [0, 1, 2, 3].some(
+            (channel) =>
+              Math.abs(
+                a.pixels[(y * width + x) * 4 + channel]! - between(b, toX, toY, channel),
+              ) > tolerance,
+          ),
+        );
+      }
+    }
+    return { compared, differ };
+  };
+
+  for (const [name, { segments, angle, zoom, panX, panY }] of Object.entries(
+    KALEIDOSCOPES,
+  )) {
+    const [centreX, centreY] = [panX * width, panY * height];
+    const wedge = Math.PI / segments;
+    /** Clockwise from straight up. */
+    const turnOf = (x: number, y: number) => Math.atan2(x - centreX, centreY - y);
+    const placeAt = (turn: number, far: number): [number, number] => [
+      centreX + far * Math.sin(turn),
+      centreY - far * Math.cos(turn),
+    ];
+    const farOf = (x: number, y: number) => Math.hypot(x - centreX, y - centreY);
+
+    test(`is the same when it is turned by a segment, or mirrored at a wedge: ${name}`, () => {
+      const drawn = draw(`kaleidoscope ${name}`);
+      const turned = unlike(
+        drawn,
+        drawn,
+        (x, y) => placeAt(turnOf(x, y) + 2 * wedge, farOf(x, y)),
+        5,
+      );
+      expect(turned.compared).toBeGreaterThan(10000);
+      expect(turned.differ).toBe(0);
+      for (const line of [0, 1, segments]) {
+        const mirrored = unlike(
+          drawn,
+          drawn,
+          (x, y) => placeAt(2 * line * wedge - turnOf(x, y), farOf(x, y)),
+          5,
+        );
+        expect(mirrored.compared).toBeGreaterThan(10000);
+        expect(mirrored.differ).toBe(0);
+      }
+    });
+
+    test(`has no seam, and nothing is missing: ${name}`, () => {
+      const { pixels } = draw(`kaleidoscope ${name}`);
+      // Colours change by 1.3 per pixel at the most, where the picture isn't smaller.
+      const most = 2 + 2 / zoom;
+      let jumps = 0;
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const i = (y * width + x) * 4;
+          jumps += Number(pixels[i + 3] !== 255 || Math.abs(pixels[i + 2]! - 128) > 1);
+          for (const channel of [0, 1]) {
+            const value = pixels[i + channel]!;
+            if (x > 0) jumps += Number(Math.abs(value - pixels[i - 4 + channel]!) > most);
+            if (y > 0) {
+              jumps += Number(Math.abs(value - pixels[i - 4 * width + channel]!) > most);
+            }
+          }
+        }
+      }
+      expect(jumps).toBe(0);
+    });
+
+    test(`takes what is right of straight up, turned and enlarged as it says: ${name}`, () => {
+      const { compared, differ } = unlike(
+        draw(`kaleidoscope ${name}`),
+        draw("places"),
+        (x, y) => {
+          const turn = turnOf(x, y);
+          return turn >= 0 && turn <= wedge
+            ? placeAt(turn + (angle * Math.PI) / 180, farOf(x, y) / zoom)
+            : undefined;
+        },
+        ROUNDING + 1,
+      );
+      expect(compared).toBeGreaterThan(400);
+      expect(differ).toBe(0);
+    });
+  }
+
+  for (const name in FLAT_LAYERS) {
+    test(`leaves one colour as it is, up to every edge: ${name}`, () => {
+      expect(
+        differing(
+          draw(`one colour, ${name}`),
+          draw(`kaleidoscope of one colour, ${name}`),
+          ROUNDING,
+        ),
+      ).toBe(0);
+    });
+  }
+
+  /** The layer in the middle is from 75 to 225, and from 50 to 150. */
+  const differingWhenMoved = (moved: Picture, right: number, down: number): number => {
+    const whole = draw("kaleidoscope, whole");
+    let count = 0;
+    for (let y = 50; y < 150; y++) {
+      for (let x = 75; x < 225; x++) {
+        const [toX, toY] = [x + right, y + down];
+        if (toX < 0 || toY < 0 || toX >= width || toY >= height) continue;
+        const from = (y * width + x) * 4;
+        const to = (toY * width + toX) * 4;
+        count += Number(
+          [0, 1, 2, 3].some(
+            (channel) =>
+              Math.abs(whole.pixels[from + channel]! - moved.pixels[to + channel]!) >
+              ROUNDING,
+          ),
+        );
+      }
+    }
+    return count;
+  };
+
+  for (const [name, right, down] of [
+    ["half outside", -115, -90],
+    ["half outside on the other side", 115, 90],
+    ["half outside, after other shaders", -115, -90],
+    ["after room", 0, 0],
+  ] as const) {
+    test(`shows the same pattern on a layer: ${name}`, () => {
+      expect(differingWhenMoved(draw(`kaleidoscope, ${name}`), right, down)).toBe(0);
+    });
+  }
+
+  test("leaves the stroke around its layer", () => {
+    expect(
+      differing(
+        draw("one colour with a stroke"),
+        draw("kaleidoscope, after a stroke"),
+        ROUNDING,
+      ),
+    ).toBe(0);
+  });
+
+  test("fills the scene, and transparent stays transparent", () => {
+    // The layer is from 151 to 211 and from 30 to 70, and its mirror images are on the other sides of the middle.
+    const drawn = draw("kaleidoscope on the scene, small layer");
+    let wrong = 0;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const [fromX, fromY] = [Math.abs(x + 0.5 - 150), Math.abs(y + 0.5 - 100)];
+        const isLayer = fromX > 1 && fromX < 61 && fromY > 30 && fromY < 70;
+        const alpha = isLayer ? 255 : 0;
+        wrong += Number(Math.abs(alphaAt(drawn, x, y) - alpha) > 2 * ROUNDING);
+      }
+    }
+    expect(wrong).toBe(0);
+  });
+
+  test("averages what gets smaller than a pixel", () => {
+    const { pixels } = draw("kaleidoscope of pixels in turn, further away");
+    expect(pixels.filter((value, i) => i % 4 === 0 && (value < 80 || value > 176)).length).toBe(0);
+  });
+
+  test("shows on the screen as it is exported, turned and with its centre elsewhere", () => {
+    const exported = draw("kaleidoscope-moved");
+    const onBlack = Uint8Array.from(exported.pixels, (value, i) =>
+      i % 4 === 3 ? 255 : value,
+    );
+    expect(
+      differing(
+        { ...exported, pixels: onBlack },
+        drawings["kaleidoscope-moved"]!.screen,
+        COLOUR_TOLERANCE,
+      ),
+    ).toBeLessThanOrEqual(SCREEN_TOLERANCE);
   });
 });
 

@@ -11,6 +11,7 @@ import {
   paintFineTexture,
   paintFlatPicture,
   paintMaskPicture,
+  paintPlaces,
   paintQuarters,
   paintRectangle,
   paintSlope,
@@ -39,6 +40,7 @@ const RED_AND_BLUE = asAddress(paintTwoColours([255, 0, 0], [0, 0, 255]));
 const BLUE_AND_RED = asAddress(paintTwoColours([0, 0, 255], [255, 0, 0]));
 const DISC = asAddress(paintDisc());
 const PIXELS_IN_TURN = asAddress(paintFineTexture(false));
+const PLACES = asAddress(paintPlaces());
 const SINGLE_PIXELS = asAddress(paintFineTexture(true));
 const GREY_AND_BLUE = asAddress(paintTwoColours([128, 128, 128], [0, 0, 255]));
 const SMALL_GIF =
@@ -307,6 +309,13 @@ export const REFERENCE_SCENES: Record<string, SceneRequest> = {
     layers: [{ picture: TEST_PICTURE }],
     shaders: [{ type: "posterize" }, { type: "antialias" }],
   },
+  "kaleidoscope-moved": sceneOf("kaleidoscope", {
+    segments: 5,
+    angle: 200,
+    zoom: 0.7,
+    panX: 0.3,
+    panY: 0.6,
+  }),
   "drop_shadow-colour": sceneOf("drop_shadow", {
     angle: 200,
     distance: 15,
@@ -417,6 +426,7 @@ export const OTHER_VALUES: Record<string, [type: string, fields: object]> = {
     { mode: "transparent", strength: 0.5, softness: 0.5 },
   ],
   "moire, displace": ["moire", { mode: "displace" }],
+  "kaleidoscope, turned": ["kaleidoscope", { segments: 3, angle: 77, zoom: 1.7 }],
   "strobe, pink": ["strobe", { color: "#ff0fc3" }],
   "strobe, negative": ["strobe", { mode: "negative" }],
   "strobe, transparent": ["strobe", { mode: "transparent" }],
@@ -1016,6 +1026,43 @@ const strobes = Object.fromEntries(
     }),
   ),
 );
+
+/** On a picture whose colours say where they are from. */
+export const KALEIDOSCOPES: Record<
+  string,
+  { segments: number; angle: number; zoom: number; panX: number; panY: number }
+> = {
+  "as it is by default": { segments: 6, angle: 0, zoom: 1, panX: 0.5, panY: 0.5 },
+  "with one segment": { segments: 1, angle: 0, zoom: 1, panX: 0.5, panY: 0.5 },
+  "with an odd number": { segments: 5, angle: 0, zoom: 1, panX: 0.5, panY: 0.5 },
+  "with many": { segments: 24, angle: 0, zoom: 1, panX: 0.5, panY: 0.5 },
+  "with an angle": { segments: 6, angle: 100, zoom: 1, panX: 0.5, panY: 0.5 },
+  "with an angle below 0": { segments: 4, angle: -30, zoom: 1, panX: 0.5, panY: 0.5 },
+  closer: { segments: 6, angle: 0, zoom: 2, panX: 0.5, panY: 0.5 },
+  "further away": { segments: 6, angle: 0, zoom: 0.4, panX: 0.5, panY: 0.5 },
+  "with its centre elsewhere": { segments: 6, angle: 0, zoom: 1, panX: 0.2, panY: 0.7 },
+  "with everything else": { segments: 3, angle: 250, zoom: 1.3, panX: 0.9, panY: 0.35 },
+};
+
+const kaleidoscope = (
+  picture: string,
+  layer: Partial<LayerRequest>,
+  fields: object = {},
+  before: ShaderRequest[] = [],
+): SceneRequest => ({
+  layers: [
+    { picture, ...layer, shaders: [...before, { type: "kaleidoscope", ...fields }] },
+  ],
+});
+const TURNED_PATTERN = { segments: 5, angle: 77, panX: 0.4 };
+
+/** Layers whose edges are on whole pixels, between them, outside the scene, and one that is too large to be drawn as a whole. */
+export const FLAT_LAYERS: Record<string, Partial<LayerRequest>> = {
+  small: { scale: 0.5 },
+  "between pixels": { scale: 0.5, panX: 0.4 + 0.3 / 300, panY: 0.4 + 0.7 / 200 },
+  "partly outside": { scale: 0.5, panX: 0.1, panY: 0.9 },
+  "large and partly outside": { scale: 3, panX: 1.2, panY: 0.4 },
+};
 
 /** Pictures whose edges, if they have any, are straight, or as fine as the pixels. */
 export const NOTHING_TO_SMOOTH: Record<string, string> = {
@@ -1662,6 +1709,62 @@ export const CHECK_SCENES: Record<string, SceneRequest> = {
     shaders: [{ type: "adjustment" }, { type: "movement_extraction" }],
     moments: [1, 1, 1, 0.7].map((brightness, time) => ({ time, shaders: [{ brightness }] })),
   },
+  places: { layers: [{ picture: PLACES }] },
+  ...Object.fromEntries(
+    Object.entries(KALEIDOSCOPES).map(([name, fields]) => [
+      `kaleidoscope ${name}`,
+      sceneOf("kaleidoscope", fields, PLACES),
+    ]),
+  ),
+  "kaleidoscope, whole": kaleidoscope(COLOURS, { scale: 0.5 }, TURNED_PATTERN),
+  "kaleidoscope, half outside": kaleidoscope(
+    COLOURS,
+    { scale: 0.5, panX: 35 / 300, panY: 10 / 200 },
+    TURNED_PATTERN,
+  ),
+  "kaleidoscope, half outside on the other side": kaleidoscope(
+    COLOURS,
+    { scale: 0.5, panX: 265 / 300, panY: 190 / 200 },
+    TURNED_PATTERN,
+  ),
+  "kaleidoscope, half outside, after other shaders": kaleidoscope(
+    COLOURS,
+    { scale: 0.5, panX: 35 / 300, panY: 10 / 200 },
+    TURNED_PATTERN,
+    [ROOM, { type: "adjustment" }],
+  ),
+  "kaleidoscope, after room": kaleidoscope(COLOURS, { scale: 0.5 }, TURNED_PATTERN, [ROOM]),
+  "kaleidoscope, after a stroke": kaleidoscope(FLAT_PICTURE, { scale: 0.5 }, {}, [
+    { type: "outer_stroke", thickness: 12 },
+  ]),
+  "one colour with a stroke": {
+    layers: [
+      {
+        picture: FLAT_PICTURE,
+        scale: 0.5,
+        shaders: [{ type: "outer_stroke", thickness: 12 }],
+      },
+    ],
+  },
+  ...Object.fromEntries(
+    Object.entries(FLAT_LAYERS).flatMap(([name, layer]) => [
+      [`one colour, ${name}`, { layers: [{ picture: FLAT_PICTURE, ...layer }] }],
+      [
+        `kaleidoscope of one colour, ${name}`,
+        kaleidoscope(FLAT_PICTURE, layer, TURNED_PATTERN),
+      ],
+    ]),
+  ),
+  // 60 pixels wide and 40 high, right of straight up from the middle.
+  "kaleidoscope on the scene, small layer": {
+    layers: [{ picture: FLAT_PICTURE, ...smallAt(181, 50) }],
+    shaders: [{ type: "kaleidoscope", segments: 2 }],
+  },
+  "kaleidoscope of pixels in turn, further away": sceneOf(
+    "kaleidoscope",
+    { zoom: 0.5 },
+    PIXELS_IN_TURN,
+  ),
   "halftone of greys": halftone(MASK_PICTURE),
   "halftone of greys, soft": halftone(MASK_PICTURE, {}, { softness: 1 }),
   "halftone of greys, cmyk": halftone(MASK_PICTURE, {}, { mode: "cmyk" }),

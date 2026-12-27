@@ -46,6 +46,8 @@ Drop Shadow needs that. They ask for it through `padding`, and `helpers/room.ts`
   Grids and noise start from it. Cells, blocks and lines begin at 0, so that those of different shaders line up.
 - `coordOf(pixel)` is the way back, for reading the texture there.
 - `insideArea(coord)` is for whatever reads around a pixel: beyond an edge it gives the edge.
+- What of a layer is outside the scene isn't in its picture. A shader that needs it lets PixiJS draw it by setting
+  `clipToViewport` to false, see Kaleidoscope.
 
 `BlurredAlpha` gives the shape of the picture, blurred as far as you like at little cost, for whatever lies around it.
 See Drop Shadow.
