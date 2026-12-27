@@ -11,6 +11,7 @@ import {
   paintFineTexture,
   paintFlatPicture,
   paintMaskPicture,
+  paintQuarters,
   paintRectangle,
   paintSlope,
   paintTestPicture,
@@ -26,6 +27,8 @@ const MASK_PICTURE = asAddress(paintMaskPicture());
 const FLAT_PICTURE = asAddress(paintFlatPicture());
 const HALF_TRANSPARENT_PICTURE = asAddress(paintFlatPicture(128));
 const COLOURS = asAddress(paintColours());
+const QUARTERS = asAddress(paintQuarters());
+const NARROW_QUARTERS = asAddress(paintQuarters(100));
 const HALF_TRANSPARENT_COLOURS = asAddress(paintColours(128));
 const FLAT_GREY = asAddress(paintTwoColours([128, 128, 128], [128, 128, 128]));
 const RECTANGLE = asAddress(paintRectangle());
@@ -138,6 +141,107 @@ const RED_AND_BLUE_SWAPPED = {
   toColor2: "#ff0000",
 };
 
+/** The place in the scene where each quarter of a picture has its middle, unless that is outside. */
+type Quarters = Partial<Record<"red" | "green" | "blue" | "yellow", [x: number, y: number]>>;
+
+const CORNER = { scale: 0.4, anchorX: 0, anchorY: 0 };
+/** So small that it stays in the scene. */
+const TURNED = { ...CORNER, scale: 0.3 };
+/** What is in the middle of the scene is the middle of the picture, unless a layer says otherwise. It is 300 x 200 as well. */
+export const ANCHORS: Record<string, [fields: Partial<LayerRequest>, Quarters]> = {
+  "the middle": [
+    { scale: 0.5 },
+    { red: [112.5, 75], green: [187.5, 75], blue: [112.5, 125], yellow: [187.5, 125] },
+  ],
+  "the upper left corner": [
+    { ...CORNER, panX: 0, panY: 0 },
+    { red: [30, 20], green: [90, 20], blue: [30, 60], yellow: [90, 60] },
+  ],
+  "the lower right corner": [
+    { scale: 0.4, anchorX: 1, anchorY: 1, panX: 1, panY: 1 },
+    { red: [210, 140], green: [270, 140], blue: [210, 180], yellow: [270, 180] },
+  ],
+  "the middle of the bottom, small": [
+    { scale: 0.4, anchorX: 0.5, anchorY: 1, panX: 0.5, panY: 1 },
+    { red: [120, 140], green: [180, 140], blue: [120, 180], yellow: [180, 180] },
+  ],
+  "the middle of the bottom, large": [
+    { scale: 0.8, anchorX: 0.5, anchorY: 1, panX: 0.5, panY: 1 },
+    { red: [90, 80], green: [210, 80], blue: [90, 160], yellow: [210, 160] },
+  ],
+  "a point outside the picture": [
+    { ...CORNER, anchorX: -0.5, panX: 0.1, panY: 0 },
+    { red: [120, 20], green: [180, 20], blue: [120, 60], yellow: [180, 60] },
+  ],
+  "a corner, turned": [
+    { ...TURNED, angle: 90 },
+    { red: [135, 122], green: [135, 167], blue: [105, 122], yellow: [105, 167] },
+  ],
+  "a corner, turned more than once around": [
+    { ...TURNED, angle: 450 },
+    { red: [135, 122], green: [135, 167], blue: [105, 122], yellow: [105, 167] },
+  ],
+  "a corner, turned the other way": [
+    { ...TURNED, angle: -90 },
+    { red: [165, 77], green: [165, 32], blue: [195, 77], yellow: [195, 32] },
+  ],
+  "a corner, turned in degrees and in radians": [
+    { ...TURNED, angle: 60, rotation: Math.PI / 6 },
+    { red: [135, 122], green: [135, 167], blue: [105, 122], yellow: [105, 167] },
+  ],
+  "a corner, flipped to the left": [
+    { ...CORNER, hFlip: true },
+    { red: [120, 120], green: [60, 120], blue: [120, 160], yellow: [60, 160] },
+  ],
+  "a corner, flipped upwards": [
+    { ...CORNER, vFlip: true },
+    { red: [180, 80], green: [240, 80], blue: [180, 40], yellow: [240, 40] },
+  ],
+  "a corner, flipped to the left and turned": [
+    { ...TURNED, hFlip: true, angle: 90 },
+    { red: [135, 77], green: [135, 32], blue: [105, 77], yellow: [105, 32] },
+  ],
+  "the top, filling the scene": [
+    { picture: NARROW_QUARTERS, fillCanvas: true, anchorY: 0, panY: 0 },
+    { red: [75, 150], green: [225, 150] },
+  ],
+  "the bottom, filling the scene": [
+    { picture: NARROW_QUARTERS, fillCanvas: true, anchorY: 1, panY: 1 },
+    { blue: [75, 50], yellow: [225, 50] },
+  ],
+  "a corner, without a size": [{ ...CORNER, scale: 0 }, {}],
+};
+
+/** The layer stays where it is, but by another anchor, and turned in degrees. Its picture is 300 x 200. */
+const byAnotherAnchor = (
+  { scale = 1, panX = 0.5, panY = 0.5, rotation = 0, hFlip, ...rest }: any,
+  anchorX = 0,
+  anchorY = 1,
+): Partial<LayerRequest> => {
+  const x = (anchorX - 0.5) * 300 * scale * (hFlip ? -1 : 1);
+  const y = (anchorY - 0.5) * 200 * scale;
+  const [cos, sin] = [Math.cos(rotation), Math.sin(rotation)];
+  return {
+    ...rest,
+    scale,
+    hFlip,
+    anchorX,
+    anchorY,
+    panX: panX + (x * cos - y * sin) / 300,
+    panY: panY + (x * sin + y * cos) / 200,
+    angle: (rotation * 180) / Math.PI,
+  };
+};
+
+const withOtherAnchors = ({ layers, moments, ...rest }: SceneRequest): SceneRequest => ({
+  ...rest,
+  layers: layers.map((layer) => byAnotherAnchor(layer) as LayerRequest),
+  moments: moments?.map(({ layers, ...moment }) => ({
+    ...moment,
+    layers: layers?.map((layer) => byAnotherAnchor(layer)),
+  })),
+});
+
 /** Each of these has a picture in `pictures/`. */
 export const REFERENCE_SCENES: Record<string, SceneRequest> = {
   original: { layers: [{ picture: TEST_PICTURE }] },
@@ -148,6 +252,20 @@ export const REFERENCE_SCENES: Record<string, SceneRequest> = {
     lineThickness: 4,
     strength: 0.5,
   }),
+  "layer-anchor": {
+    layers: [
+      {
+        picture: TEST_PICTURE,
+        scale: 0.6,
+        panX: 0.2,
+        panY: 0.8,
+        anchorX: 1,
+        anchorY: 1,
+        angle: -20,
+        hFlip: true,
+      },
+    ],
+  },
   "adjustment-strong": sceneOf("adjustment", {
     gamma: 1.5,
     contrast: 1.4,
@@ -996,6 +1114,9 @@ const ADDED_FIELDS = [
   "boundingBox",
   "fillCanvas",
   "rotation",
+  "anchorX",
+  "anchorY",
+  "video.angle",
   "alphaDryWet",
 ];
 
@@ -1183,7 +1304,52 @@ export const BEYOND: Record<string, ShaderRequest[]> = {
   ],
 };
 
+/** These use the place of the layer that they are on, or of another one, or where it was before. */
+const USE_A_PLACE: Record<string, SceneRequest> = {
+  ...Object.fromEntries(
+    ["drop_shadow", "halftone", "moire", "outer_stroke", "rainbow_halo"].map((type) => [
+      type,
+      { layers: [{ picture: TEST_PICTURE, ...SMALL_BOTH[1], shaders: [{ type }] }] },
+    ]),
+  ),
+  ...perReader((type) => masked(type, SMALL_BOTH), ""),
+  "onion_skin ": onWay("onion_skin"),
+  "movement_extraction ": onWay("movement_extraction"),
+};
+export const PLACED_SHADERS = Object.keys(USE_A_PLACE);
+
 export const CHECK_SCENES: Record<string, SceneRequest> = {
+  ...Object.fromEntries(
+    Object.entries(ANCHORS).map(([name, [fields]]) => [
+      `anchor: ${name}`,
+      { layers: [{ picture: QUARTERS, ...fields }] },
+    ]),
+  ),
+  "anchor: driven by signals": {
+    layers: [
+      {
+        picture: QUARTERS,
+        ...TURNED,
+        anchorX: 0.5,
+        anchorY: 0.5,
+        signaledFields: {
+          anchorX: "modulator.none",
+          anchorY: "modulator.none",
+          angle: "modulator.quarter",
+        },
+      },
+    ],
+    modulators: [
+      { type: "ring", name: "none" },
+      { type: "ring", name: "quarter", valueA: 90 },
+    ],
+  },
+  ...Object.fromEntries(
+    Object.entries(USE_A_PLACE).flatMap(([name, scene]) => [
+      [`${name}, by its middle`, scene],
+      [`${name}, by a corner`, withOtherAnchors(scene)],
+    ]),
+  ),
   ...Object.fromEntries(
     Object.entries(BEYOND).flatMap(([name, shaders]) => {
       const scene = { layers: [{ picture: TEST_PICTURE }], shaders };

@@ -18,11 +18,14 @@ const hue = (h: number): [number, number, number] =>
     return 255 * (1 - Math.max(0, Math.min(k, 4 - k, 1)));
   }) as [number, number, number];
 
-const paint = (colourAt: (x: number, y: number) => Colour): Buffer => {
-  const png = new PNG({ width: WIDTH, height: HEIGHT });
+const paint = (
+  colourAt: (x: number, y: number) => Colour,
+  width = WIDTH,
+): Buffer => {
+  const png = new PNG({ width, height: HEIGHT });
   for (let y = 0; y < HEIGHT; y++) {
-    for (let x = 0; x < WIDTH; x++) {
-      png.data.set(colourAt(x, y).map(Math.round), (y * WIDTH + x) * 4);
+    for (let x = 0; x < width; x++) {
+      png.data.set(colourAt(x, y).map(Math.round), (y * width + x) * 4);
     }
   }
   return PNG.sync.write(png);
@@ -112,6 +115,22 @@ export const paintTwoColours = (
   right: [number, number, number],
   alpha = 255,
 ): Buffer => paint((x) => [...(x < WIDTH / 2 ? left : right), alpha]);
+
+/** What is in the upper left, upper right, lower left and lower right quarter of a picture. */
+export const QUARTERS = {
+  red: [255, 0, 0],
+  green: [0, 255, 0],
+  blue: [0, 0, 255],
+  yellow: [255, 255, 0],
+} as const;
+
+/** Its corners can be told apart, however it is turned and flipped. */
+export const paintQuarters = (width = WIDTH): Buffer =>
+  paint((x, y) => {
+    const { red, green, blue, yellow } = QUARTERS;
+    const [left, right] = y < HEIGHT / 2 ? [red, green] : [blue, yellow];
+    return [...(x < width / 2 ? left : right), 255];
+  }, width);
 
 /** A red disc in the middle, and cyan around it. */
 export const paintDisc = (): Buffer =>

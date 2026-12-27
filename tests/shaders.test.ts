@@ -8,12 +8,14 @@ import {
   differences,
   fromPng,
   overSquares,
+  QUARTERS,
   paintDifference,
   SLOPES,
   toPng,
   type Picture,
 } from "./support/picture.ts";
 import {
+  ANCHORS,
   BEYOND,
   BLENDED,
   BLENDS,
@@ -26,6 +28,7 @@ import {
   NOTHING_TO_SMOOTH,
   NO_MOVEMENTS,
   OTHER_VALUES,
+  PLACED_SHADERS,
   READ_ANOTHER_LAYER,
   RECOLOURS,
   REFERENCE_SCENES,
@@ -53,10 +56,11 @@ const ROUNDING = 2;
 /** The screen is drawn upside down compared to an export, so what depends on exact coordinates can round differently. */
 const SCREEN_TOLERANCE = 130;
 
-const { drawings, cameras, textures, videos, errors } = await drawScenes({
-  ...REFERENCE_SCENES,
-  ...CHECK_SCENES,
-});
+const { drawings, cameras, placedCameras, textures, videos, errors } =
+  await drawScenes(
+    { ...REFERENCE_SCENES, ...CHECK_SCENES },
+    Object.values(ANCHORS).map(([{ picture, ...fields }]) => fields),
+  );
 const draw = (name: string): Picture => drawings[name]!.picture;
 const original = draw("original");
 
@@ -1567,6 +1571,52 @@ describe("a layer shows the chosen camera, and leaves the choice as it is", () =
   for (const [step, seen] of Object.entries(SEEN)) {
     test(step, () => {
       expect(cameras[step]!).toEqual({ ...NOTHING, ...seen });
+    });
+  }
+});
+
+describe("the anchor of a layer", () => {
+  /** Every quarter is where it should be, and nowhere is there more of the picture. */
+  const showsQuarters = (picture: Picture, name: string, tolerance: number) => {
+    const [{ scale = 1, fillCanvas }, quarters] = ANCHORS[name]!;
+    const seen = Object.entries(quarters).map(([quarter, [x, y]]) => {
+      const i = (Math.floor(y) * picture.width + Math.floor(x)) * 4;
+      const wanted = [...QUARTERS[quarter as keyof typeof QUARTERS], 255];
+      const isThere = wanted.every(
+        (value, c) => Math.abs(picture.pixels[i + c]! - value) <= tolerance,
+      );
+      return isThere ? quarter : [quarter, ...picture.pixels.slice(i, i + 4)];
+    });
+    expect(seen).toEqual(Object.keys(quarters));
+    const size = fillCanvas ? 60_000 : 60_000 * Number(scale) ** 2;
+    const covered = picture.pixels.filter((alpha, i) => i % 4 === 3 && alpha > 127);
+    expect(covered.length).toBe(Math.round(size));
+  };
+
+  for (const name in ANCHORS) {
+    test(`is ${name}`, () => {
+      showsQuarters(draw(`anchor: ${name}`), name, 0);
+    });
+  }
+
+  // The camera has a picture of 300 x 200, and these two are for a narrow one. Video changes the colours a little.
+  Object.keys(ANCHORS).forEach((name, i) => {
+    if (name.endsWith("filling the scene")) return;
+    test(`is the same for a camera: ${name}`, () => {
+      showsQuarters(placedCameras[i]!, name, 40);
+    });
+  });
+
+  test("follows signals, as the angle does", () => {
+    expect(
+      differing(draw("anchor: a corner, turned"), draw("anchor: driven by signals"), ROUNDING),
+    ).toBe(0);
+  });
+
+  for (const name of PLACED_SHADERS) {
+    test(`changes nothing for a layer that stays in place: ${name.trim()}`, () => {
+      const [middle, corner] = [draw(`${name}, by its middle`), draw(`${name}, by a corner`)];
+      expect(differing(middle, corner, ROUNDING)).toBeLessThanOrEqual(PIXEL_TOLERANCE);
     });
   }
 });

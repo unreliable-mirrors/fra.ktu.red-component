@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { build } from "esbuild";
 import puppeteer from "puppeteer-core";
 import type { Page } from "./page.ts";
-import { HEIGHT, WIDTH, type Picture } from "./picture.ts";
+import { HEIGHT, paintQuarters, WIDTH, type Picture } from "./picture.ts";
 
 export type ShaderRequest = {
   type: string;
@@ -45,7 +45,7 @@ export type SceneRequest = {
   floats?: boolean;
   /** With its shaders from the start, as a file is opened. Otherwise they are added to what is already drawn. */
   opened?: boolean;
-  /** Its things lack these fields, as in a file from before they were added. */
+  /** Its things lack these fields, as in a file from before they were added. "video.angle" is one of a single type. */
   without?: string[];
   /** Then, once all of that is drawn, each layer gets these fields too, or is removed. */
   then?: (Partial<LayerRequest> | "removed")[];
@@ -116,10 +116,13 @@ const bundlePage = async (): Promise<string> => {
 /** Draws each scene in a real browser, all in the same page, and gives the errors that the browser wrote. */
 export const drawScenes = async <Name extends string>(
   scenes: Record<Name, SceneRequest>,
+  cameraPlaces: object[] = [],
 ): Promise<{
   drawings: Record<Name, Drawing>;
   /** What becomes of a layer with a camera, after each step. */
   cameras: Awaited<ReturnType<Page["chooseCameras"]>>;
+  /** A camera that shows the quarters, on a layer with each of `cameraPlaces`. */
+  placedCameras: Picture[];
   /** How many textures were made and not let go of again, after each step. */
   textures: Awaited<ReturnType<Page["countTextures"]>>;
   /** How many videos are loaded, play and are shown, after each step. */
@@ -185,7 +188,18 @@ export const drawScenes = async <Name extends string>(
     const cameras = await page.evaluate(() =>
       ((globalThis as any).tests as Page).chooseCameras(),
     );
-    return { drawings, cameras, textures, videos, errors };
+    const placed = await page.evaluate(
+      (picture, places) =>
+        ((globalThis as any).tests as Page).placeCamera(picture, places),
+      `data:image/png;base64,${paintQuarters().toString("base64")}`,
+      cameraPlaces,
+    );
+    const placedCameras = placed.map((pixels) => ({
+      width: WIDTH,
+      height: HEIGHT,
+      pixels: Buffer.from(pixels, "base64"),
+    }));
+    return { drawings, cameras, placedCameras, textures, videos, errors };
   } finally {
     await browser.close();
   }

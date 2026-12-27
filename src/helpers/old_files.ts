@@ -10,7 +10,13 @@ type Thing = { type: string; signaledFields: Record<string, string> } & Record<
 
 const OF_EVERYTHING = { signaledFields: {} };
 const OF_LAYERS = { shaders: [], boundingBox: false };
-const OF_PICTURES = { fillCanvas: false, rotation: 0 };
+const OF_PICTURES = {
+  fillCanvas: false,
+  rotation: 0,
+  anchorX: 0.5,
+  anchorY: 0.5,
+  angle: 0,
+};
 const OF_SHADERS = { alphaDryWet: 1 };
 
 /** Of one type of layer, shader or modulator. */

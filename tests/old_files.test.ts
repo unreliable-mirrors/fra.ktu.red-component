@@ -109,7 +109,13 @@ test("a shader on a layer gets them too", () => {
     layers: [{ ...onFirstDay("video"), shaders: [onFirstDay("posterize")] }],
   };
   completeScene(scene);
-  expect(scene.layers[0]).toMatchObject({ rotation: 0, fillCanvas: false });
+  expect(scene.layers[0]).toMatchObject({
+    rotation: 0,
+    fillCanvas: false,
+    anchorX: 0.5,
+    anchorY: 0.5,
+    angle: 0,
+  });
   expect(scene.layers[0].shaders[0]).toMatchObject({
     threshold: 0.5,
     alphaDryWet: 1,

@@ -119,6 +119,18 @@ const showMoment = (
   showFrame();
 };
 
+/** The scene with its transparency. */
+const readScene = (): string => {
+  const { width, height } = application().canvas;
+  const { pixels } = application().renderer.extract.pixels({
+    target: application().stage,
+    frame: new Rectangle(0, 0, width, height),
+    resolution: 1,
+    clearColor: [0, 0, 0, 0],
+  });
+  return base64(pixels);
+};
+
 const draw = async (request: SceneRequest) => {
   if (request.over) {
     const firstId = nextId;
@@ -180,7 +192,10 @@ const draw = async (request: SceneRequest) => {
     thing,
     ...(thing.shaders ?? []),
   ])) {
-    for (const field of request.without ?? []) delete thing[field];
+    for (const field of request.without ?? []) {
+      const [name, type] = field.split(".").reverse();
+      if (!type || type === thing.type) delete thing[name!];
+    }
   }
   const asGiven = JSON.stringify(scene);
   let release = () => {};
@@ -270,12 +285,7 @@ const draw = async (request: SceneRequest) => {
   const context = screen.getContext("2d", { willReadFrequently: true })!;
   context.drawImage(application().canvas, 0, 0);
 
-  const { pixels } = application().renderer.extract.pixels({
-    target: application().stage,
-    frame: new Rectangle(0, 0, width, height),
-    resolution: 1,
-    clearColor: [0, 0, 0, 0],
-  });
+  const pixels = readScene();
   endApart();
   return {
     width,
@@ -290,7 +300,7 @@ const draw = async (request: SceneRequest) => {
               !layers().some((layer) => layer._state.imageHash === picture),
           )
       : [],
-    pixels: base64(pixels),
+    pixels,
     screen: base64(context.getImageData(0, 0, width, height).data),
   };
 };
@@ -490,6 +500,34 @@ const chooseCameras = async () => {
   return seen;
 };
 
+/** The scene with a camera that shows this picture, on a layer with each of these fields. */
+const placeCamera = async (picture: string, places: object[]) => {
+  const image = new Image();
+  image.src = picture;
+  await image.decode();
+  const canvas = document.createElement("canvas");
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const context = canvas.getContext("2d")!;
+  navigator.mediaDevices.getUserMedia = async () => canvas.captureStream();
+
+  const { width, height } = application().canvas;
+  const seen: string[] = [];
+  for (const place of places) {
+    const layer = { ...defaultsOf("camera"), ...place, id: nextId++ };
+    store.setStore(SCENE, { ...emptyScene(width, height), layers: [layer] });
+    await until("the camera", () => {
+      // A stream gets a picture only when something is drawn.
+      context.drawImage(image, 0, 0);
+      return layers()[0]?.mainSprite.texture.width > 1;
+    });
+    showFrames();
+    seen.push(readScene());
+  }
+  store.setStore(`${SCENE}.layers`, []);
+  return seen;
+};
+
 /** The videos of the page that are loaded, that play, and that a layer shows, after each of these steps. */
 const replaceVideos = async (clip: string, picture: string) => {
   const videos: HTMLVideoElement[] = [];
@@ -577,6 +615,13 @@ const replaceVideos = async (clip: string, picture: string) => {
   return seen;
 };
 
-const page = { start, draw, countTextures, chooseCameras, replaceVideos };
+const page = {
+  start,
+  draw,
+  countTextures,
+  chooseCameras,
+  placeCamera,
+  replaceVideos,
+};
 export type Page = typeof page;
 (globalThis as any).tests = page;

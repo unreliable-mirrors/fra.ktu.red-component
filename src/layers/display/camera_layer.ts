@@ -1,16 +1,24 @@
 import { Sprite, Texture, type Application } from "pixi.js";
 import { getCount } from "../../helpers/ids.js";
+import { placePicture } from "../../helpers/place_picture.js";
 import { DataStore } from "../../index.js";
 import { DisplayLayer, type DisplayLayerState } from "./display_layer.js";
 
 export type CameraLayerState = DisplayLayerState & {
   panX: number;
   panY: number;
+  /** The point of the picture that `panX` and `panY` place, and that it is scaled, turned and flipped around: from 0, 0 at
+   * its upper left corner to 1, 1. */
+  anchorX: number;
+  anchorY: number;
   scale: number;
   vFlip: boolean;
   hFlip: boolean;
   fillCanvas: boolean;
+  /** In radians, clockwise. */
   rotation: number;
+  /** In degrees, clockwise. It is added to `rotation`. */
+  angle: number;
   cameraId: string;
 };
 
@@ -38,11 +46,14 @@ export class CameraLayer extends DisplayLayer {
       name: "camera_" + getCount(sceneStateId),
       panX: 0.5,
       panY: 0.5,
+      anchorX: 0.5,
+      anchorY: 0.5,
       scale: 1,
       vFlip: false,
       hFlip: false,
       fillCanvas: false,
       rotation: 0,
+      angle: 0,
       cameraId: "",
     };
   }
@@ -234,45 +245,6 @@ export class CameraLayer extends DisplayLayer {
   }
 
   private reposition(): void {
-    const application = DataStore.getInstance().getStore(
-      "application",
-    ) as Application;
-
-    this.mainSprite.anchor.set(0.5, 0.5);
-    this.mainSprite.x = application.canvas.width * this.getFieldValue("panX");
-    this.mainSprite.y = application.canvas.height * this.getFieldValue("panY");
-
-    this.mainSprite.scale.x = 1;
-    this.mainSprite.scale.y = 1;
-
-    if (this.mainSprite.width > 0 && this.mainSprite.height > 0) {
-      if (this.getFieldBoolean("fillCanvas")) {
-        const imageAspect = this.mainSprite.width / this.mainSprite.height;
-        const canvasAspect =
-          application.canvas.width / application.canvas.height;
-        if (imageAspect > canvasAspect) {
-          this.mainSprite.height =
-            application.canvas.height * this.getFieldValue("scale");
-          this.mainSprite.scale.x = this.mainSprite.scale.y;
-        } else {
-          this.mainSprite.width =
-            application.canvas.width * this.getFieldValue("scale");
-          this.mainSprite.scale.y = this.mainSprite.scale.x;
-        }
-      } else if (this.mainSprite.width < this.mainSprite.height) {
-        this.mainSprite.width =
-          application.canvas.width * this.getFieldValue("scale");
-        this.mainSprite.scale.y = this.mainSprite.scale.x;
-      } else {
-        this.mainSprite.height =
-          application.canvas.height * this.getFieldValue("scale");
-        this.mainSprite.scale.x = this.mainSprite.scale.y;
-      }
-    }
-
-    this.mainSprite.scale.x *= this.getFieldValue("hFlip") ? -1 : 1;
-    this.mainSprite.scale.y *= this.getFieldValue("vFlip") ? -1 : 1;
-    this.mainSprite.rotation = this.getFieldValue("rotation");
-    this.mainSprite.visible = this.getFieldBoolean("visible");
+    placePicture(this);
   }
 }
