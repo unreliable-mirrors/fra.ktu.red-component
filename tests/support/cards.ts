@@ -32,4 +32,16 @@ export const CARDS: Record<string, Card> = {
   intel: card([...DIRECT3D, "--force_low_power_gpu"], /\bintel\b/i),
   /** Whichever the browser takes by itself. */
   default: card([], /./),
+  /** Another browser, with whichever card it takes. */
+  firefox: {
+    options: {
+      browser: "firefox",
+      executablePath: process.env.TEST_FIREFOX,
+      extraPrefsFirefox: {
+        // Otherwise it names a similar card instead of this one.
+        "webgl.sanitize-unmasked-renderer": false,
+      },
+    },
+    isWanted: (name) => !isNoCard(name),
+  },
 };

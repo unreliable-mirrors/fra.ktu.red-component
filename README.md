@@ -49,6 +49,8 @@ bun run check:card amd   # or nvidia, intel, or default for the one that the bro
 - Look at `tests/cards/<card>/index.html`: without the card, with it, and the difference, the worst first. A few pixels on edges
   and thresholds are rounding. Specks, stripes, other colours, holes and ghosts are not. The reference pictures stay as they are.
 - What begins with `--` after the card goes to the browser, for a computer that needs it: `bun run check:card intel --use-angle=gl`.
+- `bun run check:card firefox` draws in Firefox, which `TEST_FIREFOX` names, with the card that it takes by itself. It is slower
+  than Edge on the same card.
 - The cards are in `tests/support/cards.ts`, what moves in `movements.ts`.
 
 ### Places in a shader
