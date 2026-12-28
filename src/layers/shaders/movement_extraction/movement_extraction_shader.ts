@@ -140,7 +140,7 @@ export class MovementExtractionShader extends EarlierPicturesShader {
       uPixel: number;
     };
     const { resources } = this.shader;
-    const earlier = this._state.visible ? this.getEarlier() : undefined;
+    const earlier = this.getEarlier();
     uniforms.uKnown = earlier ? 1 : 0;
     if (earlier && earlier !== "nothing") {
       const { texture, used, place } = earlier;
@@ -152,17 +152,15 @@ export class MovementExtractionShader extends EarlierPicturesShader {
       uniforms.uPlace.fill(0);
     }
 
-    if (this._state.visible) {
-      this.earlier.keep(
-        filterManager,
-        input,
-        this.start,
-        this.drawnPlace,
-        1,
-        // A signal can ask for a longer delay at any moment, and then those pictures have to be there.
-        this._state.signaledFields?.["delay"] ? LONGEST_DELAY : this.getDelay(),
-      );
-    }
+    this.earlier.keep(
+      filterManager,
+      input,
+      this.start,
+      this.drawnPlace,
+      1,
+      // A signal can ask for a longer delay at any moment, and then those pictures have to be there.
+      this._state.signaledFields?.["delay"] ? LONGEST_DELAY : this.getDelay(),
+    );
     this.drawAlsoAt(this.getEarlierPlaces(), input);
     filterManager.applyFilter(this.shader, input, output, clearMode);
     // A shader mustn't have a texture that is destroyed.

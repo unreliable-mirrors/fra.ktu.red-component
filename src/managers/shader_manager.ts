@@ -514,7 +514,7 @@ export const subscribeToShaderUpdates = (sceneStateId: string) => {
       );
 
       countRoomAroundLayers(application.stage);
-      setFilters(application.stage, shaders.map((s) => s.shader));
+      setFilters(application.stage, shaders);
     },
   );
 };

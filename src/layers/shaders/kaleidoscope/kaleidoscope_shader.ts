@@ -57,7 +57,7 @@ export class KaleidoscopeShader extends ShaderLayer {
     super.buildShader();
     if (this.isOnScene()) {
       // The pattern fills the scene, also where nothing is.
-      setReach(this.shader, () => (this._state.visible ? [this.getScene()] : []));
+      setReach(this.shader, () => [this.getScene()]);
     } else {
       // PixiJS asks for it each time it draws, and only then is the place of the layer up to date.
       Object.defineProperty(this.shader, "clipToViewport", {
@@ -109,7 +109,7 @@ export class KaleidoscopeShader extends ShaderLayer {
    */
   private needsWholeLayer(): boolean {
     const drawn = this.getDrawn();
-    if (!this._state.visible || drawn.filterArea) return false;
+    if (drawn.filterArea) return false;
     const scene = this.getScene();
     const { minX, minY, maxX, maxY, width, height } = drawn.getFastGlobalBounds(
       true,

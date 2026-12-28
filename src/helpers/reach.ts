@@ -1,4 +1,5 @@
 import { type Bounds, type Container, type Filter, Rectangle } from "pixi.js";
+import type { ShaderLayer } from "../layers/shaders/shader_layer.js";
 
 /** For shaders that draw elsewhere than where the thing is that they are on: where that is now, in the scene. */
 const reaches = new WeakMap<Filter, () => Rectangle[]>();
@@ -24,8 +25,17 @@ export const addReach = (filters: readonly Filter[], bounds: Bounds): void => {
 export const filtersOf = ({ filters }: Container): Filter[] =>
   [filters ?? []].flat() as Filter[];
 
-/** PixiJS draws only where the thing itself is, unless it is told otherwise. */
-export const setFilters = (container: Container, filters: Filter[]): void => {
+/**
+ * Puts the shaders that are visible on `container`. A hidden one isn't there at all, so it takes no time and no room.
+ * PixiJS draws only where the thing itself is, unless it is told otherwise.
+ */
+export const setFilters = (
+  container: Container,
+  shaders: readonly ShaderLayer[],
+): void => {
+  const filters = shaders
+    .filter(({ _state }) => _state.visible)
+    .map(({ shader }) => shader);
   container.filters = filters;
   const area = filters.some((filter) => reaches.has(filter)) ? EVERYWHERE : undefined;
   if (container.filterArea !== area) container.filterArea = area;

@@ -65,8 +65,12 @@ export type Moment = {
   /** What changes in each layer and in each shader on the scene. */
   layers?: Partial<LayerRequest>[];
   shaders?: object[];
+  /** What changes in each shader of each layer. */
+  onLayers?: object[][];
   /** An export begins or ends, before this is drawn. */
   apart?: "begins" | "ends";
+  /** The next moment follows at once, before anything is drawn. */
+  undrawn?: boolean;
 };
 
 /** A scene that is drawn step by step, once for each moment, and looked at after the last one. */
@@ -83,6 +87,8 @@ export type Movement = {
 export type Drawing = {
   picture: Picture;
   screen: Picture;
+  /** How often the graphics card is told to draw something for one picture. */
+  drawCalls: number;
   /** Nothing in the scene was changed by drawing it. */
   kept: boolean;
   /** Of a scene that starts slowly: the pictures of the start that no layer has now, and that are still loaded. */

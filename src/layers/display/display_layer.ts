@@ -520,10 +520,15 @@ export abstract class DisplayLayer extends BaseLayer {
       return this.shaders.find((l) => isInstanceOf(l, shaderState));
     }) as ShaderLayer[];
 
+    this.updateFilters();
+  }
+
+  /** To be called when a shader was added, removed, moved, hidden or shown. */
+  updateFilters(): void {
     if (!this.mainSprite || this.mainSprite.destroyed) {
       return;
     }
-    setFilters(this.mainSprite, this.shaders.map((s) => s.shader));
+    setFilters(this.mainSprite, this.shaders);
   }
 
   bind(): void {

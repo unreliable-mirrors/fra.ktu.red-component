@@ -79,9 +79,6 @@ export abstract class ShapeBehindShader extends ShaderLayer {
    * that reaches into it. It is never more than there is on any side, so what fits the scene exactly needs none.
    */
   private getRoom(): number {
-    if (!this._state.visible) {
-      return 0;
-    }
     const { canvas } = DataStore.getInstance().getStore(
       "application",
     ) as Application;

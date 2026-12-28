@@ -129,7 +129,7 @@ export class OnionSkinShader extends EarlierPicturesShader {
       uLooks: Float32Array;
     };
     const { resources } = this.shader;
-    const copies = this._state.visible ? this.getCopies() : [];
+    const copies = this.getCopies();
     const life = this.getCount() * this.getSpacing();
     const opacity = between(0, this.getFieldValue("opacity"), 1);
     const falloff = between(0, this.getFieldValue("falloff"), 1);
@@ -143,16 +143,14 @@ export class OnionSkinShader extends EarlierPicturesShader {
       uniforms.uLooks.set([...used, seen, pixel], 4 * i);
     });
 
-    if (this._state.visible) {
-      this.earlier.keep(
-        filterManager,
-        input,
-        this.start,
-        this.drawnPlace,
-        this.getSpacing(),
-        this.getCount(),
-      );
-    }
+    this.earlier.keep(
+      filterManager,
+      input,
+      this.start,
+      this.drawnPlace,
+      this.getSpacing(),
+      this.getCount(),
+    );
     this.drawAlsoAt(copies.map(({ place }) => place), input);
     filterManager.applyFilter(this.shader, input, output, clearMode);
     // A shader mustn't have a texture that is destroyed.

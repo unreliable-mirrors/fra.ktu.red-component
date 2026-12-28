@@ -110,14 +110,31 @@ const start = async (width: number, height: number) => {
 
 const showMoment = (
   scene: ReturnType<typeof emptyScene>,
-  { time, layers = [], shaders = [] }: Moment,
+  { time, layers = [], shaders = [], onLayers = [], undrawn }: Moment,
 ) => {
   setTime(time);
   layers.forEach((fields, i) => Object.assign(scene.layers[i], fields));
   shaders.forEach((fields, i) => Object.assign(scene.shaders[i], fields));
+  onLayers.forEach((shaders, i) =>
+    shaders.forEach((fields, j) => Object.assign(scene.layers[i].shaders[j], fields)),
+  );
   store.touchIds(`${SCENE}.layers`);
   store.touchIds(`${SCENE}.shaders`);
+  if (!undrawn) showFrame();
+};
+
+/** How often the graphics card is told to draw something for one frame. */
+const countDrawCalls = (): number => {
+  const { gl } = application().renderer as any;
+  const names = ["drawElements", "drawArrays", "drawElementsInstanced", "drawArraysInstanced"];
+  let count = 0;
+  for (const name of names) {
+    const original = gl[name];
+    gl[name] = (...args: any[]) => (count++, original.apply(gl, args));
+  }
   showFrame();
+  for (const name of names) delete gl[name];
+  return count;
 };
 
 /** The scene with its transparency. */
@@ -283,7 +300,7 @@ const draw = async (request: SceneRequest) => {
 
   // The viewer draws each frame over the last one, so this one starts from nothing.
   application().renderer.clear({ clear: true });
-  showFrame();
+  const drawCalls = countDrawCalls();
   const screen = document.createElement("canvas");
   screen.width = width;
   screen.height = height;
@@ -295,6 +312,7 @@ const draw = async (request: SceneRequest) => {
   return {
     width,
     height,
+    drawCalls,
     kept: JSON.stringify(scene) === asGiven,
     stillLoaded: request.startsSlowly
       ? request.layers

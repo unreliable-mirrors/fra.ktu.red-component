@@ -809,6 +809,19 @@ const onionSkin = (
   ...scene,
 });
 
+/** The first shader, on the first layer or on the scene. */
+const setFirst = (place: "onLayers" | "shaders", fields: object): Partial<Moment> =>
+  place === "onLayers" ? { onLayers: [[fields]] } : { shaders: [fields] };
+
+const hideAndShow = (
+  time: number,
+  place: "onLayers" | "shaders",
+  undrawn = false,
+): Moment[] => [
+  { time, undrawn, ...setFirst(place, { visible: false }) },
+  { time: undrawn ? time : time + 1, ...setFirst(place, { visible: true }) },
+];
+
 const WITHOUT_ONION: Record<string, SceneRequest> = {
   "onion_skin, time jumps back": onionSkin([ONION], {
     moments: [...onionMoments(), { time: 3, layers: [smallAt(250)] }],
@@ -823,6 +836,18 @@ const WITHOUT_ONION: Record<string, SceneRequest> = {
   "onion_skin, in an export that just began": onionSkin([ONION], {
     moments: [...onionMoments(), { time: 26, apart: "begins" }],
   }),
+  "onion_skin, the shader hidden and shown again on a layer": onionSkin([ONION], {
+    moments: [...onionMoments(), ...hideAndShow(25, "onLayers")],
+  }),
+  "onion_skin, the shader hidden and shown again on the scene": {
+    ...onionSkin([]),
+    shaders: [ONION],
+    moments: [...onionMoments(), ...hideAndShow(25, "shaders")],
+  },
+  "onion_skin, the shader hidden and shown again before anything is drawn": onionSkin(
+    [ONION],
+    { moments: [...onionMoments(), ...hideAndShow(25, "onLayers", true)] },
+  ),
 };
 
 /** All of these look the same. */
@@ -850,6 +875,15 @@ export const SAME_ONIONS: Record<string, SceneRequest> = {
         smallAt(ONION_WAY[[10, 20, 23].filter((from) => time >= from).length]!),
       ],
     })),
+  }),
+  "at dry/wet 0 until it is seen": onionSkin([{ ...ONION, ...OFF }], {
+    moments: [
+      ...onionMoments().slice(0, -1),
+      {
+        ...onionMoments().at(-1)!,
+        onLayers: [[{ redDryWet: 1, greenDryWet: 1, blueDryWet: 1, alphaDryWet: 1 }]],
+      },
+    ],
   }),
   "edited while time stands still": onionSkin([ONION], {
     moments: [
@@ -975,6 +1009,22 @@ export const NO_MOVEMENTS: Record<string, SceneRequest> = {
   "in an export that just began": movement([MOVEMENT], {
     moments: [...movementMoments(), { time: 4, layers: [smallAt(150)], apart: "begins" }],
   }),
+  "the shader hidden and shown again on a layer": movement([MOVEMENT], {
+    moments: [
+      ...movementMoments(),
+      ...hideAndShow(4, "onLayers"),
+      { time: 6, layers: [smallAt(150)] },
+    ],
+  }),
+  "the shader hidden and shown again on the scene": {
+    ...movement([]),
+    shaders: [MOVEMENT],
+    moments: [
+      ...movementMoments(),
+      ...hideAndShow(4, "shaders"),
+      { time: 6, layers: [smallAt(150)] },
+    ],
+  },
   "it stood still for a while": movement([{ ...MOVEMENT, show: "difference" }], {
     moments: movementMoments([20, 60, 100, 100, 100].map((x) => smallAt(x))),
   }),
@@ -1460,6 +1510,79 @@ const USE_A_PLACE: Record<string, SceneRequest> = {
 };
 export const PLACED_SHADERS = Object.keys(USE_A_PLACE);
 
+/** It is hidden on a small layer and on the scene, before a shader that needs room, and beside the same without it. */
+const hiddenAndWithout = (type: string): [hidden: SceneRequest, without: SceneRequest] => {
+  const { layers, shaders, ...rest } = sceneOf(type, { visible: false });
+  const withShaders = (hidden: ShaderRequest[]): SceneRequest => ({
+    ...rest,
+    layers: layers.map((layer, i) => ({
+      ...layer,
+      ...(i === 0 ? { ...smallAt(100, 80, 0.4), shaders: [...hidden, ROOM] } : {}),
+    })),
+    shaders: [...hidden, ROOM],
+  });
+  return [withShaders(shaders!), withShaders([])];
+};
+
+const HALO = { type: "rainbow_halo" };
+const haloOn = (
+  place: "onLayers" | "shaders",
+  shaders: ShaderRequest[],
+  moments: Moment[] = [],
+): SceneRequest => {
+  const layer = { picture: TEST_PICTURE, ...smallAt(100, 80, 0.4) };
+  return {
+    ...(place === "onLayers"
+      ? { layers: [{ ...layer, shaders }] }
+      : { layers: [layer], shaders }),
+    moments,
+  };
+};
+
+/** The two of each look the same, and take as much work. */
+export const HIDDEN: Record<string, [scene: SceneRequest, same: SceneRequest]> = {
+  ...Object.fromEntries(AVAILABLE_SHADERS.map((type) => [type, hiddenAndWithout(type)])),
+  ...Object.fromEntries(
+    (["onLayers", "shaders"] as const).flatMap((place) => {
+      const on = place === "onLayers" ? "a layer" : "the scene";
+      const [hide, show] = [false, true].map((visible) => setFirst(place, { visible }));
+      const hideAll = { visible: false };
+      return [
+        [
+          `while it plays, on ${on}`,
+          [haloOn(place, [HALO], [{ time: 1 }, { time: 2, ...hide }]), haloOn(place, [])],
+        ],
+        [
+          `and shown again, on ${on}`,
+          [
+            haloOn(place, [HALO], [{ time: 1, ...hide }, { time: 2, ...show }]),
+            haloOn(place, [HALO]),
+          ],
+        ],
+        [
+          `and shown between others, on ${on}`,
+          [
+            haloOn(place, [HALO, ROOM], [{ time: 1, ...hide }, { time: 2, ...show }]),
+            haloOn(place, [HALO, ROOM]),
+          ],
+        ],
+        [
+          `like all others, on ${on}`,
+          [
+            haloOn(place, [HALO, ROOM, ONION], [
+              { time: 1 },
+              place === "onLayers"
+                ? { time: 2, onLayers: [[hideAll, hideAll, hideAll]] }
+                : { time: 2, shaders: [hideAll, hideAll, hideAll] },
+            ]),
+            haloOn(place, []),
+          ],
+        ],
+      ] as [string, [SceneRequest, SceneRequest]][];
+    }),
+  ),
+};
+
 export const CHECK_SCENES: Record<string, SceneRequest> = {
   ...splits,
   ...Object.fromEntries(
@@ -1714,6 +1837,12 @@ export const CHECK_SCENES: Record<string, SceneRequest> = {
     layers: [{ picture: FLAT_PICTURE, ...smallAt(250) }],
   },
   ...WITHOUT_ONION,
+  ...Object.fromEntries(
+    Object.entries(HIDDEN).flatMap(([name, [scene, same]]) => [
+      [`hidden: ${name}`, scene],
+      [`the same as hidden: ${name}`, same],
+    ]),
+  ),
   "onion_skin on a layer that moves": onionSkin([ONION]),
   ...Object.fromEntries(
     Object.entries(SAME_ONIONS).map(([name, scene]) => [

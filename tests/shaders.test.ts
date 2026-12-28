@@ -23,6 +23,7 @@ import {
   FLAT_LAYERS,
   GRIDS,
   HALO_ARMS,
+  HIDDEN,
   KALEIDOSCOPES,
   KEEP_ONE_COLOUR,
   LINES,
@@ -264,6 +265,27 @@ describe("every shader", () => {
       ).toBeLessThanOrEqual(SCREEN_TOLERANCE);
     });
   }
+});
+
+describe("a hidden shader isn't there", () => {
+  for (const name in HIDDEN) {
+    test(name, () => {
+      const [hidden, same] = [`hidden: ${name}`, `the same as hidden: ${name}`].map(
+        (scene) => drawings[scene]!,
+      );
+      expect(differing(hidden!.picture, same!.picture, 0)).toBe(0);
+      expect(differing(hidden!.screen, same!.screen, 0)).toBe(0);
+      expect(hidden!.drawCalls).toBe(same!.drawCalls);
+    });
+  }
+
+  test("and one that is shown takes work", () => {
+    for (const on of ["a layer", "the scene"]) {
+      expect(drawings[`hidden: and shown again, on ${on}`]!.drawCalls).toBeGreaterThan(
+        drawings[`hidden: while it plays, on ${on}`]!.drawCalls,
+      );
+    }
+  });
 });
 
 describe("other values", () => {
@@ -935,6 +957,9 @@ describe("onion_skin", () => {
   for (const name of [
     "time jumps back",
     "hidden and shown again",
+    "the shader hidden and shown again on a layer",
+    "the shader hidden and shown again on the scene",
+    "the shader hidden and shown again before anything is drawn",
     "in an export that just began",
   ]) {
     test(`has no copies: ${name}`, () => {

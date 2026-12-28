@@ -84,9 +84,6 @@ export class OuterStrokeShader extends ShaderLayer {
    * What covers the whole scene needs none, as nobody sees a stroke there.
    */
   private getRoom(): number {
-    if (!this._state.visible) {
-      return 0;
-    }
     const { canvas } = DataStore.getInstance().getStore(
       "application",
     ) as Application;

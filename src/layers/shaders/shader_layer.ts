@@ -22,7 +22,7 @@ import type { DisplayLayer } from "../display/display_layer.js";
 import vertex from "./defaultFilter.vert?raw";
 import place from "./place.frag?raw";
 import premultiplied from "./premultiplied.frag?raw";
-import { addReach, filtersOf } from "../../helpers/reach.js";
+import { addReach, filtersOf, setFilters } from "../../helpers/reach.js";
 import { getSignal } from "../../helpers/signals.js";
 
 export type ShaderLayerState = LayerState & {
@@ -70,10 +70,22 @@ export abstract class ShaderLayer extends BaseLayer {
 
   onStateChange(): void {
     this.updateUniforms();
+    this.updateFilters();
   }
 
   onSignalChange(): void {
     this.updateUniforms();
+  }
+
+  /** It may have been hidden or shown. */
+  private updateFilters(): void {
+    if (!this.isOnScene()) {
+      this.getOwnLayer()?.updateFilters();
+      return;
+    }
+    const store = DataStore.getInstance();
+    const { stage } = store.getStore("application") as Application;
+    setFilters(stage, store.getStore("instances." + this.owner));
   }
 
   bind(): void {
@@ -206,10 +218,10 @@ export abstract class ShaderLayer extends BaseLayer {
     return {
       uDryWet: {
         value: [
-          this._state.visible ? this.getFieldValue("redDryWet") : 0,
-          this._state.visible ? this.getFieldValue("greenDryWet") : 0,
-          this._state.visible ? this.getFieldValue("blueDryWet") : 0,
-          this._state.visible ? this.getFieldValue("alphaDryWet") : 0,
+          this.getFieldValue("redDryWet"),
+          this.getFieldValue("greenDryWet"),
+          this.getFieldValue("blueDryWet"),
+          this.getFieldValue("alphaDryWet"),
           1,
         ],
         type: "vec4<f32>",
@@ -230,10 +242,10 @@ export abstract class ShaderLayer extends BaseLayer {
 
   updateUniforms() {
     this.uniforms.uniforms.uDryWet = [
-      this._state.visible ? this.getFieldValue("redDryWet") : 0,
-      this._state.visible ? this.getFieldValue("greenDryWet") : 0,
-      this._state.visible ? this.getFieldValue("blueDryWet") : 0,
-      this._state.visible ? this.getFieldValue("alphaDryWet") : 0,
+      this.getFieldValue("redDryWet"),
+      this.getFieldValue("greenDryWet"),
+      this.getFieldValue("blueDryWet"),
+      this.getFieldValue("alphaDryWet"),
       1,
     ];
     this.uniforms.uniforms.uSize = new Point(

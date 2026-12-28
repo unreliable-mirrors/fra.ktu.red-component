@@ -13,9 +13,13 @@ export abstract class EarlierPicturesShader extends ShaderLayer {
   buildShader(): void {
     super.buildShader();
     this.earlier = new EarlierPictures(this.sceneStateId);
-    setReach(this.shader, () =>
-      this._state.visible ? this.getEarlierPlaces() : [],
-    );
+    setReach(this.shader, () => this.getEarlierPlaces());
+  }
+
+  /** When it is shown again it begins without any earlier pictures, like one that was just added. */
+  onStateChange(): void {
+    super.onStateChange();
+    if (!this._state.visible) this.earlier.clear();
   }
 
   /** To be called in `draw`, before it draws. */
@@ -34,13 +38,11 @@ export abstract class EarlierPicturesShader extends ShaderLayer {
 
   tick(time: any, loop: boolean): void {
     super.tick(time, loop);
-    // What is switched off keeps nothing. A layer that a signal hides comes back in a moment.
+    // On a layer that is switched off it keeps nothing. One that a signal hides comes back in a moment.
     const layer = this.getOwnLayer()?._state;
     const isHidden =
       layer && !layer.visible && !layer.signaledFields?.["visible"];
-    if (!this._state.visible || isHidden) {
-      this.earlier.clear();
-    }
+    if (isHidden) this.earlier.clear();
   }
 
   unbind(): void {
