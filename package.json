@@ -22,6 +22,7 @@
     "test": "bun run build && tsc -p tests && bun test",
     "test:fast": "bun run build && bun test data_store signals modulators video_time",
     "test:pictures": "bun run build && bun tests/support/write_pictures.ts",
+    "check:card": "bun run build && bun tests/support/check_card.ts",
     "build": "tsc && node scripts/copy-shaders.mjs",
     "ci": "bun run test"
   },

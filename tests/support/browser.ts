@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { build } from "esbuild";
-import puppeteer from "puppeteer-core";
+import puppeteer, { type LaunchOptions } from "puppeteer-core";
 import type { Page } from "./page.ts";
 import { HEIGHT, paintQuarters, WIDTH, type Picture } from "./picture.ts";
 
@@ -69,6 +69,16 @@ export type Moment = {
   apart?: "begins" | "ends";
 };
 
+/** A scene that is drawn step by step, once for each moment, and looked at after the last one. */
+export type Movement = {
+  scene: SceneRequest;
+  moments: Moment[];
+  /** Over what was drawn before, as the editor shows it, with this Trail fade. */
+  trailFade?: number;
+  /** After that it goes on through these, and is timed. */
+  timed?: Moment[];
+};
+
 /** `picture` is the scene with its transparency, and `screen` what the viewer shows. */
 export type Drawing = {
   picture: Picture;
@@ -113,6 +123,85 @@ export const bundlePage = async (): Promise<string> => {
   return built.outputFiles[0]!.text;
 };
 
+/** Without the graphics card, so that every machine draws nearly the same. */
+export const NO_CARD: LaunchOptions = {
+  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+};
+
+const toPicture = (width: number, height: number, text: string): Picture => ({
+  width,
+  height,
+  pixels: Buffer.from(text, "base64"),
+});
+
+/** A browser with one viewer in it, of this size. */
+export const openViewer = async (
+  options: LaunchOptions = NO_CARD,
+  width = WIDTH,
+  height = HEIGHT,
+) => {
+  const code = await bundlePage();
+  const browser = await puppeteer.launch({
+    executablePath: findBrowser(),
+    headless: true,
+    defaultViewport: { width: 800, height: 600, deviceScaleFactor: 1 },
+    ...options,
+  });
+  try {
+    const page = await browser.newPage();
+    /** What the browser wrote. */
+    const errors: string[] = [];
+    let drawing = "the start";
+    const failed = (text: string) => errors.push(`${drawing}: ${text}`);
+    page.on("pageerror", (error) => failed(String(error)));
+    page.on("console", (message) => {
+      if (message.type() === "error") failed(message.text());
+    });
+    await page.addScriptTag({ content: code });
+    await page.evaluate(
+      (width, height) =>
+        ((globalThis as any).tests as Page).start(width, height),
+      width,
+      height,
+    );
+    return {
+      page,
+      errors,
+      /** Errors from now on are of this. */
+      begin: (name: string) => {
+        drawing = name;
+      },
+      draw: async (name: string, scene: SceneRequest): Promise<Drawing> => {
+        drawing = name;
+        const { width, height, pixels, screen, ...rest } = await page.evaluate(
+          (scene) => ((globalThis as any).tests as Page).draw(scene),
+          scene as any,
+        );
+        return {
+          picture: toPicture(width, height, pixels),
+          screen: toPicture(width, height, screen),
+          ...rest,
+        };
+      },
+      play: async (name: string, movement: Movement) => {
+        drawing = name;
+        const { width, height, pixels, ...rest } = await page.evaluate(
+          (movement) => ((globalThis as any).tests as Page).play(movement),
+          movement as any,
+        );
+        return { picture: toPicture(width, height, pixels), ...rest };
+      },
+      /** The browser's name for what it draws with. */
+      cardName: () =>
+        page.evaluate(() => ((globalThis as any).tests as Page).cardName()),
+      close: () => browser.close(),
+    };
+  } catch (error) {
+    await browser.close();
+    throw error;
+  }
+};
+
 /** Draws each scene in a real browser, all in the same page, and gives the errors that the browser wrote. */
 export const drawScenes = async <Name extends string>(
   scenes: Record<Name, SceneRequest>,
@@ -129,62 +218,26 @@ export const drawScenes = async <Name extends string>(
   videos: Awaited<ReturnType<Page["replaceVideos"]>>;
   errors: string[];
 }> => {
-  const code = await bundlePage();
-  const browser = await puppeteer.launch({
-    executablePath: findBrowser(),
-    headless: true,
-    // Drawn without the graphics card, so that every machine draws nearly the same.
-    args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
-    defaultViewport: { width: 800, height: 600, deviceScaleFactor: 1 },
-  });
+  const viewer = await openViewer();
+  const { page, errors, begin } = viewer;
   try {
-    const page = await browser.newPage();
-    const errors: string[] = [];
-    let drawing = "the start";
-    const failed = (text: string) => errors.push(`${drawing}: ${text}`);
-    page.on("pageerror", (error) => failed(String(error)));
-    page.on("console", (message) => {
-      if (message.type() === "error") failed(message.text());
-    });
-    await page.addScriptTag({ content: code });
-    await page.evaluate(
-      (width, height) =>
-        ((globalThis as any).tests as Page).start(width, height),
-      WIDTH,
-      HEIGHT,
-    );
-
     const drawings = {} as Record<Name, Drawing>;
     for (const name in scenes) {
-      drawing = name;
-      const { width, height, pixels, screen, ...rest } = await page.evaluate(
-        (scene) => ((globalThis as any).tests as Page).draw(scene),
-        scenes[name] as any,
-      );
-      const read = (text: string): Picture => ({
-        width,
-        height,
-        pixels: Buffer.from(text, "base64"),
-      });
-      drawings[name] = {
-        picture: read(pixels),
-        screen: read(screen),
-        ...rest,
-      };
+      drawings[name] = await viewer.draw(name, scenes[name]);
     }
-    drawing = "textures";
+    begin("textures");
     const textures = await page.evaluate(
       (picture) => ((globalThis as any).tests as Page).countTextures(picture),
       asAddress("image/png", "../pictures/original.png"),
     );
-    drawing = "videos";
+    begin("videos");
     const videos = await page.evaluate(
       (clip, picture) =>
         ((globalThis as any).tests as Page).replaceVideos(clip, picture),
       asAddress("video/webm", "clip.webm"),
       asAddress("image/png", "../pictures/original.png"),
     );
-    drawing = "cameras";
+    begin("cameras");
     const cameras = await page.evaluate(() =>
       ((globalThis as any).tests as Page).chooseCameras(),
     );
@@ -194,13 +247,11 @@ export const drawScenes = async <Name extends string>(
       `data:image/png;base64,${paintQuarters().toString("base64")}`,
       cameraPlaces,
     );
-    const placedCameras = placed.map((pixels) => ({
-      width: WIDTH,
-      height: HEIGHT,
-      pixels: Buffer.from(pixels, "base64"),
-    }));
+    const placedCameras = placed.map((pixels) =>
+      toPicture(WIDTH, HEIGHT, pixels),
+    );
     return { drawings, cameras, placedCameras, textures, videos, errors };
   } finally {
-    await browser.close();
+    await viewer.close();
   }
 };

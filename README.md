@@ -36,6 +36,21 @@ bun run test:pictures   # writes the reference pictures again
   `test`.
 - The browser is found by itself. To use another, put its path in `TEST_BROWSER`.
 
+### On a graphics card
+
+The tests draw without a graphics card, and real ones round differently. This draws the reference pictures with one, and
+some movements and scenes of 1920 x 1080 too, and compares them with what is drawn without. It takes about two minutes:
+
+```sh
+bun run check:card amd   # or nvidia, intel, or default for the one that the browser takes by itself
+```
+
+- It names the card, and stops if the browser uses another one. Close what else is busy, or the frames per second are too low.
+- Look at `tests/cards/<card>/index.html`: without the card, with it, and the difference, the worst first. A few pixels on edges
+  and thresholds are rounding. Specks, stripes, other colours, holes and ghosts are not. The reference pictures stay as they are.
+- What begins with `--` after the card goes to the browser, for a computer that needs it: `bun run check:card intel --use-angle=gl`.
+- The cards are in `tests/support/cards.ts`, what moves in `movements.ts`.
+
 ### Places in a shader
 
 A shader gets a picture of only the visible part of its layer, with room around it when an Outer Stroke, a

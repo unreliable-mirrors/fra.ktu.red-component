@@ -1,10 +1,13 @@
 // This is in front of the code of every shader. The colours in textures are multiplied by alpha, so none is ever
 // brighter than alpha: that would add light to what lies below.
 
-/** The colour of a pixel without its transparency, for whatever looks at a colour or changes it. */
+/**
+ * The colour of a pixel without its transparency, for whatever looks at a colour or changes it. What is as bright as alpha is
+ * exactly 1, as some graphics cards make a hair less of a number divided by itself, which a threshold would see.
+ */
 highp vec3 ownColour(highp vec4 tex)
 {
-    return tex.a > 0.0 ? clamp(tex.rgb / tex.a, 0.0, 1.0) : vec3(0.0);
+    return tex.a > 0.0 ? clamp(max(tex.rgb / tex.a, step(tex.a, tex.rgb)), 0.0, 1.0) : vec3(0.0);
 }
 
 /** The same light, with enough alpha for it. For colours that come from elsewhere than their alpha. */

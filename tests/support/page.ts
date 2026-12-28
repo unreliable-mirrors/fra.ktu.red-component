@@ -1,7 +1,8 @@
 // Runs in the browser: one viewer, which is given one scene after the other.
-import { Assets, Rectangle, TexturePool, Ticker, type Application } from "pixi.js";
+import { Assets, Rectangle, TexturePool, Ticker, UPDATE_PRIORITY, type Application } from "pixi.js";
 import * as library from "../../dist/index.js";
-import type { Moment, SceneRequest } from "./browser.ts";
+import type { Moment, Movement, SceneRequest } from "./browser.ts";
+import { Trails } from "./trails.ts";
 
 const SCENE = "scene";
 const store = library.DataStore.getInstance();
@@ -131,6 +132,9 @@ const readScene = (): string => {
   return base64(pixels);
 };
 
+/** What `draw` drew last. */
+let drawn = emptyScene(1, 1);
+
 const draw = async (request: SceneRequest) => {
   if (request.over) {
     const firstId = nextId;
@@ -197,6 +201,7 @@ const draw = async (request: SceneRequest) => {
       if (!type || type === thing.type) delete thing[name!];
     }
   }
+  drawn = scene;
   const asGiven = JSON.stringify(scene);
   let release = () => {};
   if (request.startsSlowly) {
@@ -303,6 +308,50 @@ const draw = async (request: SceneRequest) => {
     pixels,
     screen: base64(context.getImageData(0, 0, width, height).data),
   };
+};
+
+/** The card may work on for a while after it was told everything. It has to be done before a pixel can be read. */
+const waitForCard = () => {
+  const { gl } = application().renderer as any;
+  const bound = gl.getParameter(gl.FRAMEBUFFER_BINDING);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  gl.bindFramebuffer(gl.FRAMEBUFFER, bound);
+};
+
+const play = async ({ scene, moments, trailFade, timed = [] }: Movement) => {
+  await draw(scene);
+  const app = application();
+  const { width, height } = app.canvas;
+  const trails =
+    trailFade === undefined ? undefined : new Trails(app, trailFade);
+  // As in the editor, the trails are shown and not the scene itself.
+  if (trails) Ticker.shared.remove(app.render, app);
+  const show = (moment: Moment) => {
+    showMoment(drawn, moment);
+    trails?.addDrawing();
+  };
+  moments.forEach(show);
+  const pixels = trails ? base64(trails.read()) : readScene();
+
+  waitForCard();
+  const start = performance.now();
+  for (const moment of timed) {
+    show(moment);
+    waitForCard();
+  }
+  const milliseconds = (performance.now() - start) / timed.length;
+  if (trails) {
+    trails.destroy();
+    Ticker.shared.add(app.render, app, UPDATE_PRIORITY.LOW);
+  }
+  return { width, height, pixels, milliseconds };
+};
+
+const cardName = (): string => {
+  const { gl } = application().renderer as any;
+  const names = gl.getExtension("WEBGL_debug_renderer_info");
+  return gl.getParameter(names ? names.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
 };
 
 /** Of a scene with shaders that keep earlier pictures, after each step. */
@@ -645,6 +694,8 @@ const replaceVideos = async (clip: string, picture: string) => {
 const page = {
   start,
   draw,
+  play,
+  cardName,
   countTextures,
   chooseCameras,
   placeCamera,

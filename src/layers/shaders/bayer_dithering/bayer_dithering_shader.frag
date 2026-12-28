@@ -53,6 +53,9 @@ void main(){
         threshold = bayer16(blockIndex);
     }
 
+    // What is exactly one of the shades has no dots. Some graphics cards make a hair less of it, which needs this to be made up.
+    threshold += 0.0001;
+
     float levels = max(uLevels, 2.0);
     float scale = levels - 1.0;
 

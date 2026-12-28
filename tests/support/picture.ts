@@ -236,13 +236,21 @@ export const paintDifference = (
   a: Picture,
   b: Picture,
   threshold: number,
+): Picture => paintHowFar(a, b, threshold, threshold);
+
+/** The same, but orange where it differs by more than `slightly` and red only where it does by more than `clearly`. */
+export const paintHowFar = (
+  a: Picture,
+  b: Picture,
+  slightly: number,
+  clearly: number,
 ): Picture => {
   const pixels = Uint8Array.from(a.pixels, (value, i) =>
     i % 4 === 3 ? 255 : value / 4,
   );
   differences(a, b).forEach((difference, i) => {
-    if (difference > threshold) {
-      pixels.set([255, 0, 0, 255], i * 4);
+    if (difference > slightly) {
+      pixels.set([255, difference > clearly ? 0 : 160, 0, 255], i * 4);
     }
   });
   return { ...a, pixels };

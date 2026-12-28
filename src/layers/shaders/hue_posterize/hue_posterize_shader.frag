@@ -5,8 +5,9 @@ uniform float uLevels;
 uniform float uOffset;
 uniform vec4 uDryWet;
 
+// Halfway goes down. Graphics cards round what is exactly halfway to either side of it, so a hair more counts as halfway too.
 float roundValue(float x) {
-    return x - floor(x) > 0.5 ? ceil(x) : floor(x);
+    return x - floor(x) > 0.5001 ? ceil(x) : floor(x);
 }
 
 vec3 rgb2hsv(vec3 c) {
