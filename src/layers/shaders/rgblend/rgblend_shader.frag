@@ -3,6 +3,7 @@ in vec2 vTextureCoord;
 
 uniform sampler2D uTexture;
 uniform sampler2D uOtherTexture;
+uniform vec3 uOtherTint;
 uniform mat3 uOtherMatrix;
 
 /** For red, green and blue: the place of each in BLEND_MODES. */
@@ -44,7 +45,7 @@ void main(){
     vec4 oTex = texture(uTexture, vTextureCoord);
 
     vec2 otherCoord = (uOtherMatrix * vec3(vTextureCoord, 1.0)).xy;
-    vec4 otherTex = texture(uOtherTexture, otherCoord);
+    vec4 otherTex = texture(uOtherTexture, otherCoord) * vec4(uOtherTint, 1.0);
     bool isInside = otherCoord.x > 0.0 && otherCoord.x < 1.0 && otherCoord.y > 0.0 && otherCoord.y < 1.0;
 
     vec3 own = ownColour(oTex);

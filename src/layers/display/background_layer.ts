@@ -1,4 +1,13 @@
-import { Application, Graphics, Point, Sprite, Ticker } from "pixi.js";
+import {
+  Application,
+  BufferImageSource,
+  Color,
+  Graphics,
+  Point,
+  Sprite,
+  Texture,
+  Ticker,
+} from "pixi.js";
 import { DisplayLayer, type DisplayLayerState } from "./display_layer.js";
 import { DataStore } from "../../index.js";
 import { getCount } from "../../helpers/ids.js";
@@ -12,8 +21,11 @@ export class BackgroundLayer extends DisplayLayer {
   declare _state: BackgroundLayerState;
   backgroundSize: Point;
 
+  /** @deprecated Nothing is drawn with it any more. */
   graphics: Graphics;
   declare mainSprite: Sprite;
+  /** One pixel, and there once the colour has been see-through. */
+  private seeThroughPixel?: Texture<BufferImageSource>;
 
   static getDefaultState(
     sceneStateId: string,
@@ -33,7 +45,8 @@ export class BackgroundLayer extends DisplayLayer {
     owner: string,
   ) {
     super(sceneStateId, state, owner);
-    this.mainSprite = new Sprite();
+    // One white pixel, which all share and which PixiJS never destroys.
+    this.mainSprite = new Sprite(Texture.WHITE);
     this.graphics = new Graphics();
 
     const application = DataStore.getInstance().getStore(
@@ -65,14 +78,46 @@ export class BackgroundLayer extends DisplayLayer {
   }
 
   innerRepaint() {
-    this.graphics.clear();
-    this.graphics
-      .rect(0, 0, this.backgroundSize.x, this.backgroundSize.y)
-      .fill({ color: this.getFieldValue("color") });
-    const texture = DataStore.getInstance()
-      .getStore("application")
-      .renderer.generateTexture(this.graphics);
-    this.mainSprite.texture = texture;
+    this.mainSprite.setSize(this.backgroundSize.x, this.backgroundSize.y);
+    // Another colour or size needs no new texture.
+    const color = new Color(this.getFieldValue("color"));
+    if (color.alpha === 1) {
+      this.mainSprite.texture = Texture.WHITE;
+      this.mainSprite.tint = color.toNumber();
+    } else {
+      this.mainSprite.texture = this.paintSeeThroughPixel(color);
+      this.mainSprite.tint = 0xffffff;
+    }
     this.mainSprite.visible = this._state.visible;
+  }
+
+  unbind(): void {
+    super.unbind();
+    this.seeThroughPixel?.destroy(true);
+    this.seeThroughPixel = undefined;
+  }
+
+  /**
+   * A tint has only whole steps for the colour before it is multiplied by alpha. Trails are kept in floats, and would show
+   * that it isn't the same as what a texture holds.
+   */
+  private paintSeeThroughPixel(color: Color): Texture {
+    this.seeThroughPixel ??= new Texture({
+      source: new BufferImageSource({
+        resource: new Uint8Array(4),
+        width: 1,
+        height: 1,
+        alphaMode: "premultiplied-alpha",
+      }),
+    });
+    const { source } = this.seeThroughPixel;
+    // As PixiJS rounds them when it draws.
+    const alpha = Math.trunc(color.alpha * 255);
+    const [red, green, blue] = color
+      .toUint8RgbArray()
+      .map((channel) => Math.round((channel * alpha) / 255)) as [number, number, number];
+    (source.resource as Uint8Array).set([red, green, blue, alpha]);
+    source.update();
+    return this.seeThroughPixel;
   }
 }

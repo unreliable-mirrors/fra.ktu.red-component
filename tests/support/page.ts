@@ -1,5 +1,13 @@
 // Runs in the browser: one viewer, which is given one scene after the other.
-import { Assets, Rectangle, TexturePool, Ticker, UPDATE_PRIORITY, type Application } from "pixi.js";
+import {
+  Application,
+  Assets,
+  Rectangle,
+  Sprite,
+  TexturePool,
+  Ticker,
+  UPDATE_PRIORITY,
+} from "pixi.js";
 import * as library from "../../dist/index.js";
 import type { Moment, Movement, SceneRequest } from "./browser.ts";
 import { Trails } from "./trails.ts";
@@ -372,16 +380,32 @@ const cardName = (): string => {
   return gl.getParameter(names ? names.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
 };
 
-/** Of a scene with shaders that keep earlier pictures, after each step. */
-const countTextures = async (picture: string) => {
-  let count = 0;
+/** The textures that are made from now on and not let go of again. PixiJS lets go of older ones whenever it likes. */
+const watchTextures = () => {
   const { gl } = application().renderer as any;
   const { createTexture, deleteTexture } = gl;
-  gl.createTexture = () => (count++, createTexture.call(gl));
+  const made = new Set<WebGLTexture>();
+  gl.createTexture = () => {
+    const texture = createTexture.call(gl);
+    made.add(texture);
+    return texture;
+  };
   gl.deleteTexture = (texture: WebGLTexture) => {
-    count--;
+    made.delete(texture);
     deleteTexture.call(gl, texture);
   };
+  return {
+    made,
+    end: () => {
+      delete gl.createTexture;
+      delete gl.deleteTexture;
+    },
+  };
+};
+
+/** Of a scene with shaders that keep earlier pictures, after each step. */
+const countTextures = async (picture: string) => {
+  const watch = watchTextures();
 
   const { width, height } = application().canvas;
   const onionSkin = () => ({
@@ -418,14 +442,14 @@ const countTextures = async (picture: string) => {
   scene.layers[0].shaders = [];
   update();
   play();
-  count = 0;
+  watch.made.clear();
 
   const seen: Record<string, number> = {};
   const step = (name: string, change: () => void) => {
     change();
     update();
     play();
-    seen[name] = count;
+    seen[name] = watch.made.size;
   };
   const [first, second] = [onionSkin(), onionSkin()];
   step("one", () => (scene.layers[0].shaders = [first]));
@@ -445,10 +469,86 @@ const countTextures = async (picture: string) => {
   step("with a shorter delay", () => (movement.delay = 1));
   store.setStore(`${SCENE}.layers`, []);
   showFrame();
-  seen["the layer removed"] = count;
-  Object.assign(gl, { createTexture, deleteTexture });
-  delete gl.createTexture;
-  delete gl.deleteTexture;
+  seen["the layer removed"] = watch.made.size;
+  watch.end();
+  setTime(0);
+  return seen;
+};
+
+/** How many textures a scene with backgrounds makes beyond the one that they share, and the colour at the corner of the scene, after each step. */
+const changeBackgrounds = async () => {
+  const { width, height } = application().canvas;
+  const background = (color: string) => ({
+    ...defaultsOf("background"),
+    id: nextId++,
+    color,
+  });
+  const [first, second] = [background("#c04080"), background("#40c080")];
+  const ramp = { ...defaultsOf("lfo"), id: nextId++, name: "ramp", hz: 1 };
+  const scene = { ...emptyScene(width, height), modulators: [ramp] };
+  store.setStore(SCENE, scene);
+  showFrames();
+
+  const seen: Record<string, { textures: number; colour: number[] }> = {};
+  const watch = watchTextures();
+  const step = async (name: string, change: () => unknown, frames = 3) => {
+    await change();
+    store.touchIds(`${SCENE}.layers`);
+    for (let i = 0; i < frames; i++) {
+      setTime(i);
+      showFrame();
+    }
+    const { canvas } = application();
+    const { pixels } = application().renderer.extract.pixels({
+      target: application().stage,
+      frame: new Rectangle(canvas.width - 1, canvas.height - 1, 1, 1),
+      resolution: 1,
+      clearColor: [0, 0, 0, 0],
+    });
+    seen[name] = { textures: watch.made.size, colour: [...pixels] };
+  };
+  const show = (...layers: any[]) => store.setStore(`${SCENE}.layers`, layers);
+
+  // The one that they share, and what PixiJS keeps for all, are there after this.
+  await step("warm", () => show(first));
+  delete seen.warm;
+  watch.made.clear();
+  await step("one", () => show(first));
+  await step("another colour", () => (first.color = "#4080c0"));
+  await step(
+    "a signal changes the colour",
+    () => (first.signaledFields = { color: "modulator.ramp" }),
+    100,
+  );
+  await step("without the signal", () => (first.signaledFields = {}));
+  await step("a second one over it", () => show(first, second));
+  await step("that removed", () => show(first));
+  await step("hidden and shown again", () => {
+    first.visible = false;
+    store.touchIds(`${SCENE}.layers`);
+    showFrames();
+    first.visible = true;
+  });
+  await step("another viewer closed, with all its textures", async () => {
+    const other = new Application();
+    await other.init({ width: 10, height: 10, autoStart: false });
+    other.stage.addChild(new Sprite(layers()[0].mainSprite.texture));
+    other.render();
+    other.destroy({ removeView: true }, { children: true, texture: true, textureSource: true });
+  });
+  await step("a larger scene", () =>
+    application().renderer.resize(width + 50, height + 50),
+  );
+  await step("the scene as it was", () => application().renderer.resize(width, height));
+  await step("all removed", () => show());
+  // A see-through one has a pixel of its own.
+  const [third, fourth] = [background("#c0408080"), background("#40c08080")];
+  await step("a see-through one", () => show(third));
+  await step("another see-through colour", () => (third.color = "#4080c040"));
+  await step("a second see-through one", () => show(third, fourth));
+  await step("the first see-through one removed", () => show(fourth));
+  await step("all see-through ones removed", () => show());
+  watch.end();
   setTime(0);
   return seen;
 };
@@ -715,6 +815,7 @@ const page = {
   play,
   cardName,
   countTextures,
+  changeBackgrounds,
   chooseCameras,
   placeCamera,
   readCameras,

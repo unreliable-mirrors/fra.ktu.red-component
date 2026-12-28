@@ -3,6 +3,7 @@ in vec2 vMaskCoord;
 
 uniform sampler2D uTexture;
 uniform sampler2D uMaskTexture;
+uniform vec3 uOtherTint;
 
 uniform float uLowThreshold;
 uniform float uTopThreshold;
@@ -35,7 +36,7 @@ void main(){
 
     vec4 tex = texture(uTexture, vTextureCoord);
 
-    vec4 maskTex = texture(uMaskTexture, vMaskCoord);;
+    vec4 maskTex = texture(uMaskTexture, vMaskCoord) * vec4(uOtherTint, 1.0);
 
     // Where the mask is transparent, it counts as black.
     float maskLightness = rgb2hsv(maskTex.xyz).z;

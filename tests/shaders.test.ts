@@ -61,11 +61,19 @@ const ROUNDING = 2;
 /** The screen is drawn upside down compared to an export, so what depends on exact coordinates can round differently. */
 const SCREEN_TOLERANCE = 130;
 
-const { drawings, cameras, placedCameras, textures, videos, errors } =
-  await drawScenes(
-    { ...REFERENCE_SCENES, ...CHECK_SCENES },
-    Object.values(ANCHORS).map(([{ picture, ...fields }]) => fields),
-  );
+const {
+  drawings,
+  cameras,
+  placedCameras,
+  textures,
+  backgrounds,
+  faded,
+  videos,
+  errors,
+} = await drawScenes(
+  { ...REFERENCE_SCENES, ...CHECK_SCENES },
+  Object.values(ANCHORS).map(([{ picture, ...fields }]) => fields),
+);
 const draw = (name: string): Picture => drawings[name]!.picture;
 const original = draw("original");
 
@@ -917,10 +925,11 @@ const wrong = (name: string, ...parts: [Rectangle, alpha: number][]) => {
   }
   return count;
 };
-const colourAt = (name: string, x: number, y: number) => {
-  const { width, pixels } = draw(name);
-  return [...pixels.slice((y * width + x) * 4, (y * width + x) * 4 + 4)];
-};
+const pixelAt = ({ width, pixels }: Picture, x: number, y: number) => [
+  ...pixels.slice((y * width + x) * 4, (y * width + x) * 4 + 4),
+];
+const colourAt = (name: string, x: number, y: number) =>
+  pixelAt(draw(name), x, y);
 const isNear = (colour: number[], expected: number[]) =>
   colour.forEach((value, i) =>
     expect(Math.abs(value - expected[i]!)).toBeLessThanOrEqual(ROUNDING),
@@ -1801,6 +1810,52 @@ describe("shaders that read another layer", () => {
     expect(
       differing(original, draw("mask_from that hides nothing"), ROUNDING),
     ).toBe(0);
+  });
+});
+
+describe("backgrounds", () => {
+  const RED = [192, 64, 128, 255];
+  const BLUE = [64, 128, 192, 255];
+
+  test("make no texture for another colour, share the white one, and free their own", () => {
+    expect(backgrounds).toEqual({
+      one: { textures: 0, colour: RED },
+      "another colour": { textures: 0, colour: BLUE },
+      "a signal changes the colour": { textures: 0, colour: [0, 0, 0, 255] },
+      "without the signal": { textures: 0, colour: BLUE },
+      "a second one over it": { textures: 0, colour: [64, 192, 128, 255] },
+      "that removed": { textures: 0, colour: BLUE },
+      "hidden and shown again": { textures: 0, colour: BLUE },
+      "another viewer closed, with all its textures": { textures: 0, colour: BLUE },
+      "a larger scene": { textures: 0, colour: BLUE },
+      "the scene as it was": { textures: 0, colour: BLUE },
+      "all removed": { textures: 0, colour: [0, 0, 0, 0] },
+      "a see-through one": { textures: 1, colour: [96, 32, 64, 128] },
+      "another see-through colour": { textures: 1, colour: [16, 32, 48, 64] },
+      "a second see-through one": { textures: 2, colour: [40, 112, 88, 160] },
+      "the first see-through one removed": { textures: 1, colour: [32, 96, 64, 128] },
+      "all see-through ones removed": { textures: 0, colour: [0, 0, 0, 0] },
+    });
+  });
+
+  test("a see-through one fades trails to the colour that 8 bits hold", () => {
+    const [red, green, blue] = [10, 3, 7].map((steps) => (steps * 255) / 13);
+    isNear(pixelAt(faded, 150, 100), [red!, green!, blue!, 255]);
+  });
+
+  test("give their colour to a shader that reads them", () => {
+    isNear(colourAt("rgblend with a background", 150, 100), RED);
+    isNear(
+      colourAt("rgblend with a half transparent background", 150, 100),
+      [160, 96, 128, 255],
+    );
+    isNear(
+      colourAt("rgblend with a background that is removed", 150, 100),
+      [128, 128, 128, 255],
+    );
+    isNear(colourAt("mask_to a background", 150, 100), RED);
+    isNear(colourAt("mask_from a dark background", 150, 100), [128, 128, 128, 255]);
+    expect(colourAt("mask_from a light background", 150, 100)[3]).toBe(0);
   });
 });
 

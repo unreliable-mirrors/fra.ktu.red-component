@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { build } from "esbuild";
 import puppeteer, { type LaunchOptions } from "puppeteer-core";
+import { FADING_BACKGROUND } from "./movements.ts";
 import type { Page } from "./page.ts";
 import { HEIGHT, paintQuarters, WIDTH, type Picture } from "./picture.ts";
 
@@ -220,6 +221,10 @@ export const drawScenes = async <Name extends string>(
   placedCameras: Picture[];
   /** How many textures were made and not let go of again, after each step. */
   textures: Awaited<ReturnType<Page["countTextures"]>>;
+  /** The same for backgrounds, and the colour at a corner of the scene. */
+  backgrounds: Awaited<ReturnType<Page["changeBackgrounds"]>>;
+  /** Trails over a background with a see-through colour, once nothing else is left. */
+  faded: Picture;
   /** How many videos are loaded, play and are shown, after each step. */
   videos: Awaited<ReturnType<Page["replaceVideos"]>>;
   errors: string[];
@@ -236,6 +241,11 @@ export const drawScenes = async <Name extends string>(
       (picture) => ((globalThis as any).tests as Page).countTextures(picture),
       asAddress("image/png", "../pictures/original.png"),
     );
+    begin("backgrounds");
+    const backgrounds = await page.evaluate(() =>
+      ((globalThis as any).tests as Page).changeBackgrounds(),
+    );
+    const { picture: faded } = await viewer.play("trails", FADING_BACKGROUND);
     begin("videos");
     const videos = await page.evaluate(
       (clip, picture) =>
@@ -256,7 +266,16 @@ export const drawScenes = async <Name extends string>(
     const placedCameras = placed.map((pixels) =>
       toPicture(WIDTH, HEIGHT, pixels),
     );
-    return { drawings, cameras, placedCameras, textures, videos, errors };
+    return {
+      drawings,
+      cameras,
+      placedCameras,
+      textures,
+      backgrounds,
+      faded,
+      videos,
+      errors,
+    };
   } finally {
     await viewer.close();
   }

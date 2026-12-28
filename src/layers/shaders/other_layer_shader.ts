@@ -1,4 +1,5 @@
 import {
+  Color,
   type FilterSystem,
   Matrix,
   Texture,
@@ -26,6 +27,8 @@ export abstract class OtherLayerShader extends ShaderLayer {
   setupUniformValues(): { [key: string]: UniformData } {
     return {
       [this.matrixUniform]: { value: new Matrix(), type: "mat3x3<f32>" },
+      // The picture of a background is white, and only this gives it its colour.
+      uOtherTint: { value: new Float32Array([1, 1, 1]), type: "vec3<f32>" },
     };
   }
 
@@ -35,6 +38,7 @@ export abstract class OtherLayerShader extends ShaderLayer {
 
   private placeOtherLayer(filterManager: FilterSystem): void {
     const matrix = this.uniforms.uniforms[this.matrixUniform] as Matrix;
+    const tint = this.uniforms.uniforms.uOtherTint as Float32Array;
     const sprite = this.getOtherLayer()?.mainSprite;
     const texture = sprite?.texture;
 
@@ -48,6 +52,7 @@ export abstract class OtherLayerShader extends ShaderLayer {
       texture.source.destroyed
     ) {
       matrix.identity();
+      tint.fill(1);
       this.shader.resources[this.textureUniform] = Texture.EMPTY.source;
       return;
     }
@@ -56,6 +61,7 @@ export abstract class OtherLayerShader extends ShaderLayer {
       .calculateSpriteMatrix(matrix, sprite)
       .prepend(texture.textureMatrix.mapCoord);
     this.shader.resources[this.textureUniform] = texture.source;
+    tint.set(new Color(sprite.tint).toRgbArray());
   }
 
   private getOtherLayer(): DisplayLayer | undefined {

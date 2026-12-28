@@ -97,6 +97,8 @@ that needs:
   new one by alpha again.
 - To make something more transparent, multiply all four channels, not only alpha.
 - `opaqueEnough(tex)` is for colours that come from elsewhere than their alpha.
+- The picture of a background is one white pixel, which all of them share, unless its colour is see-through. A shader that
+  reads another layer multiplies what it reads by `uOtherTint`, see RGBlend.
 - Every shader ends with `gl_FragColor = dryWet(before, after, uDryWet);`.
 
 ## Publishing

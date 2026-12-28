@@ -1583,6 +1583,37 @@ export const HIDDEN: Record<string, [scene: SceneRequest, same: SceneRequest]> =
   ),
 };
 
+const readBackground = (color: string, shader: object): SceneRequest => ({
+  layers: [
+    { picture: FLAT_GREY },
+    { type: "background", picture: "", color, visible: false },
+  ],
+  shaders: [{ layer: 1, ...shader } as ShaderRequest],
+});
+const NORMAL = {
+  type: "rgblend",
+  redMode: "normal",
+  greenMode: "normal",
+  blueMode: "normal",
+};
+
+const readBackgrounds: Record<string, SceneRequest> = {
+  "rgblend with a background": readBackground("#c04080", NORMAL),
+  "rgblend with a half transparent background": readBackground("#c0408080", NORMAL),
+  "rgblend with a background that is removed": {
+    ...readBackground("#c0408080", NORMAL),
+    then: [{}, "removed"],
+  },
+  "mask_to a background": readBackground("#c04080", {
+    type: "mask_to",
+    inverse: true,
+    lowThreshold: 0.1,
+    topThreshold: 0.2,
+  }),
+  "mask_from a dark background": readBackground("#101010", { type: "mask_from" }),
+  "mask_from a light background": readBackground("#f0f0f0", { type: "mask_from" }),
+};
+
 export const CHECK_SCENES: Record<string, SceneRequest> = {
   ...splits,
   ...Object.fromEntries(
@@ -2052,6 +2083,7 @@ export const CHECK_SCENES: Record<string, SceneRequest> = {
     ]),
   ),
   ...blends,
+  ...readBackgrounds,
   "mask_from under a layer with a shader": {
     layers: [
       ...onLayer(sceneOf("mask_from")).layers,

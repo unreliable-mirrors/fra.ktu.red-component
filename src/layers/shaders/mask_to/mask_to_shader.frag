@@ -3,6 +3,7 @@ in vec2 vBaseCoord;
 
 uniform sampler2D uTexture;
 uniform sampler2D uBaseTexture;
+uniform vec3 uOtherTint;
 
 uniform float uLowThreshold;
 uniform float uTopThreshold;
@@ -33,7 +34,7 @@ void main(){
     float topThreshold = max(uLowThreshold, uTopThreshold);
     float thresholdRange = max(topThreshold - lowThreshold, 0.00001);
 
-    vec4 tex = texture(uBaseTexture, vBaseCoord);
+    vec4 tex = texture(uBaseTexture, vBaseCoord) * vec4(uOtherTint, 1.0);
 
     vec4 maskTex = texture(uTexture, vTextureCoord);;
 

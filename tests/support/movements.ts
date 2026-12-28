@@ -39,6 +39,16 @@ const faint = (alpha: number): LayerRequest => ({
   shaders: [{ type: "adjustment", alpha }],
 });
 
+/** Its colour is see-through itself, and the trails end as what 8 bits hold of it: 10, 3 and 7 of 13. */
+export const FADING_BACKGROUND: Movement = {
+  scene: {
+    layers: [{ type: "background", picture: "", color: "#c040800d" }],
+    floats: true,
+  },
+  moments: Array.from({ length: 300 }, (_, time) => ({ time })),
+  trailFade: 0,
+};
+
 export type MovementCheck = Movement & {
   /** Nothing else is left at the end: the red, green, blue and alpha of every pixel. */
   endsAs?: [red: number, green: number, blue: number, alpha: number];
