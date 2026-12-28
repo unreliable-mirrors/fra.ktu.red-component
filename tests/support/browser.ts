@@ -89,7 +89,7 @@ const BROWSERS = [
   "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
 ];
 
-const findBrowser = (): string => {
+export const findBrowser = (): string => {
   const found = BROWSERS.find((path) => path && existsSync(path));
   if (!found) {
     throw new Error(
@@ -103,7 +103,7 @@ const asAddress = (type: string, file: string) =>
   `data:${type};base64,${readFileSync(resolve(import.meta.dir, file), "base64")}`;
 
 /** Not with Bun's bundler: in 1.3.10 it puts PixiJS's modules in an order that doesn't run. */
-const bundlePage = async (): Promise<string> => {
+export const bundlePage = async (): Promise<string> => {
   const built = await build({
     entryPoints: [resolve(import.meta.dir, "page.ts")],
     bundle: true,

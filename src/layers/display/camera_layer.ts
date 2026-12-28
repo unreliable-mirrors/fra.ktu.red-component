@@ -22,6 +22,19 @@ export type CameraLayerState = DisplayLayerState & {
   cameraId: string;
 };
 
+/**
+ * What every camera is asked for, however it is chosen, as layers can share one. These are wishes: a camera that can only do
+ * less gives that. Without a size browsers give 640 x 480.
+ */
+const WISHES: MediaTrackConstraints & { resizeMode: ConstrainDOMString } = {
+  width: { ideal: 1920 },
+  height: { ideal: 1080 },
+  // Some cameras are slow at their largest size. Then one between is better.
+  frameRate: { ideal: 30 },
+  // As the camera has it. Otherwise Chrome cuts an upright picture of 1080 x 1920 to 1080 x 1080, to come closer to the size.
+  resizeMode: { ideal: "none" },
+};
+
 const isRefusal = (error: unknown): boolean =>
   error instanceof DOMException &&
   ["NotAllowedError", "SecurityError"].includes(error.name);
@@ -144,7 +157,7 @@ export class CameraLayer extends DisplayLayer {
     if (id) {
       try {
         return await navigator.mediaDevices.getUserMedia({
-          video: { deviceId: { exact: id } },
+          video: { ...WISHES, deviceId: { exact: id } },
           audio: false,
         });
       } catch (error) {
@@ -153,7 +166,7 @@ export class CameraLayer extends DisplayLayer {
         }
       }
     }
-    return navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    return navigator.mediaDevices.getUserMedia({ video: WISHES, audio: false });
   }
 
   private async showStream(stream: MediaStream, id: string): Promise<void> {

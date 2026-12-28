@@ -500,6 +500,33 @@ const chooseCameras = async () => {
   return seen;
 };
 
+/** The pictures that layers get from a camera of the browser: one that leaves the choice to it, and one that names the camera. */
+const readCameras = async () => {
+  const { width, height } = application().canvas;
+  const layer = { ...defaultsOf("camera"), id: nextId++, cameraId: "" };
+  store.setStore(SCENE, { ...emptyScene(width, height), layers: [layer] });
+  const videoOf = (i: number): HTMLVideoElement | undefined => {
+    const video = layers()[i]?.mainSprite.texture.source.resource;
+    return video?.videoWidth > 0 ? video : undefined;
+  };
+  const settingsOf = (i: number) =>
+    (videoOf(i)!.srcObject as MediaStream).getVideoTracks()[0]!.getSettings();
+  await until("the first layer", () => !!videoOf(0));
+  const { deviceId } = settingsOf(0);
+  store.setStore(`${SCENE}.layers`, [
+    layer,
+    { ...defaultsOf("camera"), id: nextId++, cameraId: deviceId },
+  ]);
+  await until("the second layer", () => !!videoOf(1));
+  const seen = [0, 1].map((i) => ({
+    width: videoOf(i)!.videoWidth,
+    height: videoOf(i)!.videoHeight,
+    frameRate: settingsOf(i).frameRate,
+  }));
+  store.setStore(`${SCENE}.layers`, []);
+  return seen;
+};
+
 /** The scene with a camera that shows this picture, on a layer with each of these fields. */
 const placeCamera = async (picture: string, places: object[]) => {
   const image = new Image();
@@ -621,6 +648,7 @@ const page = {
   countTextures,
   chooseCameras,
   placeCamera,
+  readCameras,
   replaceVideos,
 };
 export type Page = typeof page;
