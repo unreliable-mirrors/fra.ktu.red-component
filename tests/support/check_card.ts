@@ -20,6 +20,8 @@ const { REFERENCE_SCENES } = await import("./scenes.ts");
 /** Of 255. What is further off than the first differs as a test counts it, and than the second can be seen. */
 const SLIGHTLY = 2;
 const CLEARLY = 16;
+/** One movement of a large scene without a card can take more than three minutes on a busy computer. */
+const PATIENCE_MS = 20 * 60_000;
 
 const began = performance.now();
 const [choice = "", ...more] = process.argv.slice(2);
@@ -64,7 +66,11 @@ const withoutCard = async <T>(
   width?: number,
   height?: number,
 ): Promise<T> => {
-  const viewer = await openViewer(NO_CARD, width, height);
+  const viewer = await openViewer(
+    { ...NO_CARD, protocolTimeout: PATIENCE_MS },
+    width,
+    height,
+  );
   try {
     return await use(viewer);
   } finally {
