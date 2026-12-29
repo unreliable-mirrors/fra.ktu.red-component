@@ -17,7 +17,8 @@ uniform vec4 uDryWet;
 vec2 middleOfCross(vec2 pixel)
 {
     float middle = uLineThickness / 2.0;
-    return floor((pixel - middle) / uGridSize + 0.5) * uGridSize + middle;
+    float cell = sizeFrom(uGridSize);
+    return floor((pixel - middle) / cell + 0.5) * cell + middle;
 }
 
 vec3 rgb2hsv(vec3 c)

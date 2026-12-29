@@ -1692,7 +1692,42 @@ const readBackgrounds: Record<string, SceneRequest> = {
   "mask_from a light background": readBackground("#f0f0f0", { type: "mask_from" }),
 };
 
+/** What a shader divides by, what 0 counts as there, and what the others are set to. */
+export const DIVIDED_BY: Record<
+  string,
+  [type: string, field: string, counts: number, fields?: object]
+> = {
+  "pixelate, pixelSize": ["pixelate", "pixelSize", 1],
+  "hlines, distance": ["hlines", "distance", 1],
+  "vlines, distance": ["vlines", "distance", 1],
+  "crosses, gridSize": ["crosses", "gridSize", 1],
+  "hnoise, noiseSize": ["hnoise", "noiseSize", 1, { strength: 1 }],
+  "hnoise, lineThickness": ["hnoise", "lineThickness", 1, { strength: 1 }],
+  "adjustment, gamma": ["adjustment", "gamma", 0.0001],
+  "light_split, power": ["light_split", "power", 0.0001],
+  "light_split, power, inverse": ["light_split", "power", 0.0001, { inverse: true }],
+};
+
+/** By hand on the scene, and by a modulator on a layer that covers it. */
+const divided = Object.fromEntries(
+  Object.entries(DIVIDED_BY).flatMap(([name, [type, field, counts, fields]]) => {
+    const byHand = (value: number) => sceneOf(type, { ...fields, [field]: value });
+    const byModulator = (value: number): SceneRequest => ({
+      ...onLayer(sceneOf(type, { ...fields, signaledFields: { [field]: "modulator.ring_1" } })),
+      modulators: [{ type: "ring", name: "ring_1", valueA: value }],
+    });
+    return [
+      [`${name} of 0`, byHand(0)],
+      [`${name} of 0, from a modulator`, byModulator(0)],
+      [`${name} of what 0 counts as`, byHand(counts)],
+      [`${name} of -7, from a modulator`, byModulator(-7)],
+      [`${name} of 7`, byHand(7)],
+    ];
+  }),
+);
+
 export const CHECK_SCENES: Record<string, SceneRequest> = {
+  ...divided,
   ...splits,
   ...Object.fromEntries(
     Object.entries(ANCHORS).map(([name, [fields]]) => [

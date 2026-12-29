@@ -10,7 +10,8 @@ uniform vec4 uDryWet;
 void main(){
     float place = pixelAt(vTextureCoord).y;
     // Each line begins where its cell does, as the blocks of the ditherings and Pixelate do.
-    float inCell = place - floor(place / uDistance) * uDistance;
+    float cell = sizeFrom(uDistance);
+    float inCell = place - floor(place / cell) * cell;
     vec4 oTex = texture(uTexture, vTextureCoord);
     vec4 tex = vec4(0.0, 0.0, 0.0, 0.0);
     if(inCell < uThickness){

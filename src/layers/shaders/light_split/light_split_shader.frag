@@ -9,6 +9,15 @@ uniform int uLighten;
 uniform int uInverse;
 uniform vec4 uDryWet;
 
+/** Nothing can be divided by 0, and black to a power below 0 is endless. */
+const float LEAST_POWER = 0.0001;
+
+/** Black stays black. With little power, some graphics cards make a grey of it. */
+float raised(float light, float power)
+{
+    return light > 0.0 ? pow(light, power) : 0.0;
+}
+
 
 vec3 rgb2hsv(vec3 c)
 {
@@ -32,17 +41,18 @@ void main(){
     vec4 oTex = texture(uTexture, vTextureCoord);
     
     vec3 hsv = rgb2hsv(ownColour(oTex));
+    float power = max(uPower, LEAST_POWER);
     if(hsv.z <= uThreshold && uDarken == 1){
         if(uInverse == 0){
-            hsv.z = pow(hsv.z, uPower);
+            hsv.z = raised(hsv.z, power);
         }else{
-            hsv.z = pow(hsv.z, 1.0/uPower);
+            hsv.z = raised(hsv.z, 1.0 / power);
         }
     }else if(hsv.z >= uThreshold && uLighten == 1){
         if(uInverse == 0){
-            hsv.z = pow(hsv.z, 1.0/uPower);
+            hsv.z = raised(hsv.z, 1.0 / power);
         }else{
-            hsv.z = pow(hsv.z, uPower);
+            hsv.z = raised(hsv.z, power);
         }
     }
     vec3 tex3 = hsv2rgb(hsv);

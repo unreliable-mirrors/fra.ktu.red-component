@@ -16,7 +16,7 @@ void main(){
     vec4 oTex = texture(uTexture, vTextureCoord);
 
     vec2 pixelCoord = pixelAt(vTextureCoord);
-    vec2 newCoord = pixelate(pixelCoord, uPixelSize);
+    vec2 newCoord = pixelate(pixelCoord, sizeFrom(uPixelSize));
     
     vec4 tex = texture(uTexture, coordOf(newCoord));
     

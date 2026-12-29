@@ -21,6 +21,7 @@ import {
   BLENDS,
   BLUR_RADII,
   CHECK_SCENES,
+  DIVIDED_BY,
   FLAT_LAYERS,
   GRIDS,
   HALO_ARMS,
@@ -1535,6 +1536,41 @@ describe("light_split", () => {
       const at = (x: number) => [...pixels.slice((20 * width + x) * 4, (20 * width + x) * 4 + 4)];
       expect(at(0)).toEqual([0, 0, 0, 255]);
       expect(at(width - 1)).toEqual([255, 255, 255, 255]);
+    });
+  }
+});
+
+describe("what a shader divides by can be 0", () => {
+  for (const [name, [type, , counts]] of Object.entries(DIVIDED_BY)) {
+    const atZero = draw(`${name} of 0`);
+    const isSize = counts === 1;
+
+    test(`which counts as ${counts}: ${name}`, () => {
+      const same = draw(`${name} of what 0 counts as`);
+      expect(differing(atZero, same, 0)).toBe(0);
+      expect(differing(draw(`${name} of 0, from a modulator`), same, 0)).toBe(0);
+    });
+
+    test(`and below 0: ${name}`, () => {
+      const same = isSize ? draw(`${name} of 7`) : atZero;
+      expect(differing(draw(`${name} of -7, from a modulator`), same, 0)).toBe(0);
+    });
+
+    test(`and the picture is still there: ${name}`, () => {
+      if (type === "hnoise") {
+        // It moves pieces of the picture, and takes nothing away.
+        expect(differing(atZero, original, ROUNDING)).toBeGreaterThan(1000);
+        expect(transparentPixels(original, 20).filter((i) => atZero.pixels[i * 4 + 3]! > 0)).toEqual([]);
+      } else if (isSize) {
+        expect(differing(atZero, original, 0)).toBe(0);
+      } else {
+        // Of a gradient from black to white, what is between them goes to one or the other.
+        const { width } = atZero;
+        expect([0, 1, 2].map((i) => atZero.pixels[20 * width * 4 + i]!)).toEqual([0, 0, 0]);
+        expect(
+          [0, 1, 2].map((i) => atZero.pixels[(20 * width + width - 1) * 4 + i]!),
+        ).toEqual([255, 255, 255]);
+      }
     });
   }
 });

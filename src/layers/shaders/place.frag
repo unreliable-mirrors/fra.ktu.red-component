@@ -21,6 +21,15 @@ highp vec2 insideArea(highp vec2 coord)
     return clamp(coord, uArea.xy, uArea.zw);
 }
 
+/**
+ * How large a cell or a block is. A signal can give any number: 0 counts as 1, as nothing can be divided by it, and below 0 it
+ * is as large as above it.
+ */
+highp float sizeFrom(highp float size)
+{
+    return size == 0.0 ? 1.0 : abs(size);
+}
+
 /** The middle of the pixel, counted from where grids begin. */
 highp vec2 pixelAt(highp vec2 coord)
 {
