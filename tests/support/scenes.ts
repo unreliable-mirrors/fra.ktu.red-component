@@ -14,6 +14,7 @@ import {
   paintPlaces,
   paintQuarters,
   paintRectangle,
+  paintShapes,
   paintSlope,
   paintTestPicture,
   paintTwoColours,
@@ -33,6 +34,7 @@ const NARROW_QUARTERS = asAddress(paintQuarters(100));
 const HALF_TRANSPARENT_COLOURS = asAddress(paintColours(128));
 const FLAT_GREY = asAddress(paintTwoColours([128, 128, 128], [128, 128, 128]));
 const RECTANGLE = asAddress(paintRectangle());
+const SHAPES = asAddress(paintShapes());
 /** Hues just below and just above 0. */
 const TWO_REDS = asAddress(paintTwoColours([230, 20, 50], [230, 50, 20]));
 const RED_AND_CYAN = asAddress(paintTwoColours([255, 0, 0], [0, 255, 255]));
@@ -127,6 +129,27 @@ const hsbBlur = (
 const onLayer = ({ layers, shaders, ...rest }: SceneRequest): SceneRequest => ({
   ...rest,
   layers: layers.map((layer, i) => (i === 0 ? { ...layer, shaders } : layer)),
+});
+
+/** The shaders of the only layer on the whole scene instead. */
+const onScene = ({ layers }: SceneRequest): SceneRequest => {
+  const [{ shaders, ...layer }] = layers as [LayerRequest];
+  return { layers: [layer], shaders };
+};
+
+/** The thickness and softness of strokes that are compared with what is worked out by hand. */
+export const AROUND_SHAPES: [thickness: number, softness: number][] = [
+  [1, 0],
+  [2.5, 0],
+  [4, 0],
+  [12, 0],
+  [40, 0],
+  [150, 0],
+  [40, 0.5],
+  [40, 1],
+];
+const outerStroke = (fields: object): SceneRequest => ({
+  layers: [{ picture: SHAPES, shaders: [{ type: "outer_stroke", ...fields }] }],
 });
 
 const perShader = (scene: (type: string) => SceneRequest, name: string) =>
@@ -425,6 +448,8 @@ export const REFERENCE_SCENES: Record<string, SceneRequest> = {
     ignoreAlpha: true,
   }),
   "hsb_blur-colour": sceneOf("hsb_blur", { hueRadius: 20, saturationRadius: 20, lightnessRadius: 0 }),
+  "outer_stroke-thick": outerStroke({ thickness: 14, color: "#0fd6ff" }),
+  "outer_stroke-soft": outerStroke({ thickness: 24, softness: 0.7, color: "#ff0fc3" }),
   "outer_glow-full": sceneOf("outer_glow", {
     size: 8,
     strength: 3,
@@ -1867,6 +1892,27 @@ export const CHECK_SCENES: Record<string, SceneRequest> = {
   ...Object.fromEntries(
     Object.entries(STROKES).map(([name, [scene]]) => [`stroke of ${name}`, scene]),
   ),
+  shapes: { layers: [{ picture: SHAPES }] },
+  ...Object.fromEntries(
+    AROUND_SHAPES.flatMap(([thickness, softness]) => {
+      const scene = outerStroke({ thickness, softness });
+      const name = `stroke of ${thickness}, softness ${softness}`;
+      return [
+        [name, scene],
+        [`${name}, on the scene`, onScene(scene)],
+      ];
+    }),
+  ),
+  "stroke without a thickness": outerStroke({ thickness: 0 }),
+  "stroke of what is outside the scene": {
+    layers: [
+      {
+        picture: FLAT_PICTURE,
+        ...smallAt(-95, 100, 0.6),
+        shaders: [{ type: "outer_stroke", thickness: 30 }],
+      },
+    ],
+  },
   "blur of one colour everywhere": {
     layers: [{ picture: FLAT_PICTURE }],
     shaders: [

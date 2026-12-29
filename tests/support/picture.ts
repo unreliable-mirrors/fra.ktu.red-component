@@ -148,6 +148,28 @@ export const paintRectangle = (): Buffer =>
       : TRANSPARENT,
   );
 
+/**
+ * What a stroke is hard to draw around: a sharp corner, a hole, a line as thin as a pixel, single pixels, a smooth edge, and
+ * something that is half transparent all over.
+ */
+export const paintShapes = (): Buffer =>
+  paint((x, y) => {
+    const isInShape = (x: number, y: number) =>
+      // A wedge that ends in a point.
+      (x > 40 && x < 110 && Math.abs(y - 45) < (x - 40) * 0.2) ||
+      (Math.abs(x - 80) < 28 && Math.abs(y - 140) < 28 && Math.hypot(x - 80, y - 140) > 14) ||
+      (x > 140 && x < 220 && Math.abs(y - 30 - (x - 140) * 0.7) < 0.7);
+    let count = 0;
+    for (let i = 0; i < 64; i++) {
+      count += Number(isInShape(x + ((i % 8) + 0.5) / 8, y + (Math.floor(i / 8) + 0.5) / 8));
+    }
+    const smooth = (70 - 2 * Math.hypot(x + 0.5 - 170, y + 0.5 - 145)) / 40;
+    const isSingle = (x === 250 && y === 40) || (x === 270 && y === 70);
+    const isFlat = x >= 230 && x < 270 && y >= 120 && y < 160;
+    const alpha = Math.max(count / 64, Math.min(smooth, 1), Number(isSingle), isFlat ? 0.6 : 0);
+    return [255, 140, 0, 255 * alpha];
+  });
+
 /** How many pixels each edge goes down for each one to the right. The last one is nearly upright. */
 export const SLOPES = [1, 0.4, 0.13, 5];
 

@@ -70,6 +70,7 @@ Drop Shadow, an Outer Glow, an Anaglyph or a Blur or HSB Blur needs that. They a
 A shader that reads it with `blurred_picture.frag` is faster, and works a narrow blur out by itself. See Blur. `BlurringShader` finds out
 how far a blur goes past its layer. HSB Blur first draws pictures of the hue and of the other parts, and blurs those.
 `ShapeBehindShader` puts that shape behind the picture, in one colour: see Drop Shadow and Outer Glow.
+`NearestEdge` finds how far the nearest edge of a shape is, up to 2000 pixels, at a cost that hardly grows with the distance: see Outer Stroke.
 
 ### Earlier pictures
 

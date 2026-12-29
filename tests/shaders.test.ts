@@ -16,6 +16,7 @@ import {
 } from "./support/picture.ts";
 import {
   ANCHORS,
+  AROUND_SHAPES,
   BEYOND,
   BLENDED,
   BLENDS,
@@ -2565,6 +2566,89 @@ describe("lines and blocks line up", () => {
       pixels: across.pixels.map((value, i) => Math.max(value, down.pixels[i]!)),
     };
     expect(differing(both, draw("crosses that touch each other"), 0)).toBe(0);
+  });
+});
+
+describe("outer_stroke", () => {
+  const { width, height } = original;
+  const THRESHOLD = 0.5;
+
+  /** How far each pixel is from the edge of the shapes, looking at every pixel at the edge. */
+  const distances = (() => {
+    const shapes = draw("shapes");
+    const at = (x: number, y: number) =>
+      alphaAt(shapes, Math.max(0, Math.min(width - 1, x)), Math.max(0, Math.min(height - 1, y))) / 255;
+    const edge: [x: number, y: number, beyond: number][] = [];
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const alpha = at(x, y);
+        if (alpha < THRESHOLD) continue;
+        const [across, down] = [
+          Math.min(at(x - 1, y), at(x + 1, y)),
+          Math.min(at(x, y - 1), at(x, y + 1)),
+        ].map((least) =>
+          least < THRESHOLD ? (alpha - THRESHOLD) / (alpha - least) : Infinity,
+        ) as [number, number];
+        if (Math.min(across, down) === Infinity) continue;
+        edge.push([x, y, 1 / Math.hypot(1 / across, 1 / down)]);
+      }
+    }
+    return Array.from({ length: width * height }, (_, i) =>
+      edge.reduce(
+        (nearest, [x, y, beyond]) =>
+          Math.min(nearest, Math.hypot(x - (i % width), y - Math.floor(i / width)) - beyond),
+        Infinity,
+      ),
+    );
+  })();
+
+  for (const [thickness, softness] of AROUND_SHAPES) {
+    const name = `stroke of ${thickness}, softness ${softness}`;
+    test(`goes evenly around everything, as worked out by hand: ${name}`, () => {
+      const shapes = draw("shapes");
+      const drawn = draw(name);
+      const fade = Math.max(1, thickness * softness);
+      const end = thickness + (fade - thickness * softness) / 2;
+      let worst = 0;
+      distances.forEach((distance, i) => {
+        if (shapes.pixels[i * 4 + 3] !== 0) return;
+        const rest = Math.max(0, Math.min(1, (end - distance) / fade));
+        const smooth = rest * rest * (3 - 2 * rest);
+        const alpha = rest + (smooth - rest) * Math.min(fade - 1, 1);
+        worst = Math.max(worst, Math.abs(255 * alpha - drawn.pixels[i * 4 + 3]!));
+      });
+      // Of 255. What finds the edge from far away can miss the nearest pixel by a hair.
+      expect(worst).toBeLessThan(16);
+    });
+
+    test(`is the same on the layer as on the scene: ${name}`, () => {
+      expect(differing(draw(name), draw(`${name}, on the scene`), ROUNDING)).toBe(0);
+    });
+  }
+
+  test("leaves no gap at a smooth edge, and what is half transparent as it is", () => {
+    const shapes = draw("shapes");
+    const drawn = draw("stroke of 4, softness 0");
+    // Across the lower edge of the wedge, which goes through pixels.
+    for (let x = 60; x < 105; x++) {
+      for (let y = 45; y < 45 + (x - 40) * 0.2 + 2; y++) {
+        expect(alphaAt(drawn, x, y)).toBeGreaterThan(255 - 3);
+      }
+    }
+    for (let x = 230; x < 270; x++) {
+      expect(alphaAt(drawn, x, 120)).toBe(alphaAt(shapes, x, 120));
+    }
+  });
+
+  test("changes nothing without a thickness", () => {
+    expect(differing(draw("shapes"), draw("stroke without a thickness"), 0)).toBe(0);
+  });
+
+  test("of what is outside the scene reaches into it", () => {
+    // Its layer ends 5 pixels before the scene begins.
+    const drawn = draw("stroke of what is outside the scene");
+    const alphas = Array.from({ length: 40 }, (_, x) => alphaAt(drawn, x, 100));
+    expect(alphas).toEqual(alphas.map((_, x) => (x < 25 ? 255 : 0)));
   });
 });
 
