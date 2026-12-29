@@ -101,6 +101,29 @@ const sceneOf = (
   return { layers, shaders: [shader], time: TIMES[type] };
 };
 
+const hsbBlur = (
+  picture: string,
+  radius: number,
+  layer: Partial<LayerRequest> = {},
+  fields: object = {},
+): SceneRequest => ({
+  layers: [
+    {
+      picture,
+      ...layer,
+      shaders: [
+        {
+          type: "hsb_blur",
+          hueRadius: radius,
+          saturationRadius: radius,
+          lightnessRadius: radius,
+          ...fields,
+        },
+      ],
+    },
+  ],
+});
+
 const onLayer = ({ layers, shaders, ...rest }: SceneRequest): SceneRequest => ({
   ...rest,
   layers: layers.map((layer, i) => (i === 0 ? { ...layer, shaders } : layer)),
@@ -386,6 +409,14 @@ export const REFERENCE_SCENES: Record<string, SceneRequest> = {
     shaders: [{ type: "blur", radius: 40 }],
   },
   "blur-shape": sceneOf("blur", { radius: 20, ignoreAlpha: true }),
+  "hsb_blur-large": hsbBlur(TEST_PICTURE, 40, { scale: 0.5 }),
+  "hsb_blur-shape": sceneOf("hsb_blur", {
+    hueRadius: 40,
+    saturationRadius: 20,
+    lightnessRadius: 10,
+    ignoreAlpha: true,
+  }),
+  "hsb_blur-colour": sceneOf("hsb_blur", { hueRadius: 20, saturationRadius: 20, lightnessRadius: 0 }),
   "outer_glow-full": sceneOf("outer_glow", {
     size: 8,
     strength: 3,
@@ -545,7 +576,7 @@ export const KEEP_ONE_COLOUR: Record<string, object> = {
   antialias: {},
   crosses: { gridSize: 37, crossSize: 40, lineThickness: 80 },
   hnoise: { noiseSize: 40, lineThickness: 4, strength: 1 },
-  hsb_blur: { hueRadius: 10, saturationRadius: 10, lightnessRadius: 10 },
+  hsb_blur: { hueRadius: 10, saturationRadius: 10, lightnessRadius: 10, ignoreAlpha: true },
   moire: { mode: "displace", strength: 0.5 },
   pixelate: { pixelSize: 37 },
   rainbow_halo: { radius: 60, turns: 5, shift: 0.5, arms: 7, twist: 90, glow: 1 },
@@ -729,22 +760,6 @@ export const STROKES: Record<string, [SceneRequest, Sides]> = Object.fromEntries
     [`${name}, on the scene`, [scene, sides]],
   ]),
 );
-
-const hsbBlur = (picture: string, radius: number): SceneRequest => ({
-  layers: [
-    {
-      picture,
-      shaders: [
-        {
-          type: "hsb_blur",
-          hueRadius: radius,
-          saturationRadius: radius,
-          lightnessRadius: radius,
-        },
-      ],
-    },
-  ],
-});
 
 const halftone = (
   picture: string,
@@ -1810,6 +1825,24 @@ export const CHECK_SCENES: Record<string, SceneRequest> = {
       ],
     ]),
   ),
+  ...Object.fromEntries(
+    BLUR_RADII.flatMap((radius) => [
+      [`hsb_blur of radius ${radius}`, hsbBlur(FLAT_PICTURE, radius, { scale: 0.5 })],
+      [
+        `hsb_blur of radius ${radius}, on the scene`,
+        {
+          layers: [{ picture: FLAT_PICTURE, scale: 0.5 }],
+          shaders: hsbBlur(FLAT_PICTURE, radius).layers[0]!.shaders!,
+        },
+      ],
+      [`hsb_blur of radius ${radius} of one colour everywhere`, hsbBlur(FLAT_PICTURE, radius)],
+    ]),
+  ),
+  "hsb_blur of radius -12": hsbBlur(FLAT_PICTURE, -12, { scale: 0.5 }),
+  "hsb_blur, the lightness furthest": hsbBlur(FLAT_PICTURE, 2, { scale: 0.5 }, { lightnessRadius: 25 }),
+  "hsb_blur, only the lightness": hsbBlur(FLAT_PICTURE, 0, { scale: 0.5 }, { lightnessRadius: 25 }),
+  "hsb_blur of all but the lightness": hsbBlur(FLAT_PICTURE, 25, { scale: 0.5 }, { lightnessRadius: 0 }),
+  "hsb_blur of the colours of one": hsbBlur(FLAT_PICTURE, 12, { scale: 0.5 }, { ignoreAlpha: true }),
   "blur of radius 0": sceneOf("blur", { radius: 0 }),
   "blur of radius -12": blur({ radius: -12 }),
   "blur of radius 12, half transparent": blur({ radius: 12 }, HALF_TRANSPARENT_PICTURE),

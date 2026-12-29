@@ -56,7 +56,7 @@ bun run check:card amd   # or nvidia, intel, or default for the one that the bro
 ### Places in a shader
 
 A shader gets a picture of only the visible part of its layer, with room around it when an Outer Stroke, a
-Drop Shadow, an Outer Glow, an Anaglyph or a Blur needs that. They ask for it through `padding`, and `helpers/room.ts` counts it for the shaders on the scene.
+Drop Shadow, an Outer Glow, an Anaglyph or a Blur or HSB Blur needs that. They ask for it through `padding`, and `helpers/room.ts` counts it for the shaders on the scene.
 `place.frag`, which is in front of every shader too, has what stays in place all the same:
 
 - `pixelAt(vTextureCoord)` is the pixel counted from the corner of the layer, or of the scene for a shader on the scene.
@@ -67,7 +67,8 @@ Drop Shadow, an Outer Glow, an Anaglyph or a Blur needs that. They ask for it th
   `clipToViewport` to false, see Kaleidoscope.
 
 `Blurred` gives the picture, blurred as far as you like at little cost: its colours for Blur, or only its shape for whatever lies around it.
-A shader that reads it with `blurred_picture.frag` is faster, and works a narrow blur out by itself. See Blur.
+A shader that reads it with `blurred_picture.frag` is faster, and works a narrow blur out by itself. See Blur. `BlurringShader` finds out
+how far a blur goes past its layer. HSB Blur first draws pictures of the hue and of the other parts, and blurs those.
 `ShapeBehindShader` puts that shape behind the picture, in one colour: see Drop Shadow and Outer Glow.
 
 ### Earlier pictures

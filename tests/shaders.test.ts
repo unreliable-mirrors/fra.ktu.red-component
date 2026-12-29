@@ -141,7 +141,7 @@ const REACH: Record<string, number> = {
   crosses: 10,
   drop_shadow: 18,
   hnoise: 1,
-  hsb_blur: 5,
+  hsb_blur: 8,
   outer_glow: 21,
   outer_stroke: 3,
   pixelate: 10,
@@ -2554,6 +2554,57 @@ describe("blur", () => {
   });
 
   for (const name of ["blur-large", "blur-shape"]) {
+    test(`shows on the screen as it is exported: ${name}`, () => {
+      const { picture, screen } = drawings[name]!;
+      const onBlack = picture.pixels.map((value, i) => (i % 4 === 3 ? 255 : value));
+      expect(
+        differing({ ...picture, pixels: onBlack }, screen, COLOUR_TOLERANCE),
+      ).toBeLessThanOrEqual(PIXEL_TOLERANCE);
+      addsNoLight(name);
+    });
+  }
+});
+
+describe("hsb_blur", () => {
+  /** Of 255. The hue and the saturation are rounded each for itself. */
+  const NEARLY = 3;
+
+  // One colour everywhere stays the same one, so there is no dark or grey fringe either.
+  for (const radius of BLUR_RADII) {
+    for (const on of ["", ", on the scene", " of one colour everywhere"]) {
+      test(`blurs one colour as Blur does: ${radius}${on}`, () => {
+        const name = `blur of radius ${radius}${on}`;
+        expect(differing(draw(name), draw(`hsb_${name}`), NEARLY)).toBe(0);
+      });
+    }
+  }
+
+  test("is the same with a radius below 0", () => {
+    expect(differing(draw("hsb_blur of radius 12"), draw("hsb_blur of radius -12"), 0)).toBe(0);
+  });
+
+  for (const name of ["the lightness furthest", "only the lightness"]) {
+    test(`keeps the colour wherever the shape goes: ${name}`, () => {
+      expect(differing(draw("blur of radius 25"), draw(`hsb_blur, ${name}`), 2 * NEARLY)).toBe(0);
+    });
+  }
+
+  for (const name of ["of all but the lightness", "of the colours of one"]) {
+    test(`keeps the shape: ${name}`, () => {
+      expect(differing(draw("one colour, small"), draw(`hsb_blur ${name}`), ROUNDING)).toBe(0);
+    });
+  }
+
+  for (const name of ["hsb_blur-shape", "hsb_blur-colour"]) {
+    test(`keeps the shape and changes the colours: ${name}`, () => {
+      const { pixels } = draw(name);
+      const alphas = (all: Uint8Array) => all.filter((_, i) => i % 4 === 3);
+      expect(alphas(pixels)).toEqual(alphas(original.pixels));
+      expect(differing(original, draw(name), 20)).toBeGreaterThan(5000);
+    });
+  }
+
+  for (const name of ["hsb_blur-large", "hsb_blur-shape", "hsb_blur-colour"]) {
     test(`shows on the screen as it is exported: ${name}`, () => {
       const { picture, screen } = drawings[name]!;
       const onBlack = picture.pixels.map((value, i) => (i % 4 === 3 ? 255 : value));
