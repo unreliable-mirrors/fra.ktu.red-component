@@ -26,6 +26,7 @@ import {
   DRIP_ANGLES,
   FLAT_LAYERS,
   GRIDS,
+  HEALINGS,
   HALO_ARMS,
   HIDDEN,
   KALEIDOSCOPES,
@@ -34,12 +35,14 @@ import {
   LINES,
   LUMA_KEYS,
   NOTHING_TO_SMOOTH,
+  NO_DRAGS,
   NO_MOVEMENTS,
   OTHER_VALUES,
   PLACED_SHADERS,
   READ_ANOTHER_LAYER,
   RECOLOURS,
   REFERENCE_SCENES,
+  SAME_DRAGS,
   SAME_MOVEMENTS,
   SAME_ONIONS,
   SEEDS,
@@ -137,7 +140,7 @@ describe("reference pictures", () => {
 });
 
 /** What these do with their default values is nothing. */
-const CHANGES_NOTHING = ["adjustment", "onion_skin"];
+const CHANGES_NOTHING = ["adjustment", "datamosh", "onion_skin"];
 
 /** How far these move or spread colours, in pixels, so what is transparent can get some of them. */
 const REACH: Record<string, number> = {
@@ -1189,6 +1192,12 @@ describe("onion_skin", () => {
       "one of them removed": 3,
       "one that compares with step 4": 5,
       "with a shorter delay": 2,
+      "one that drags": 8,
+      "with larger blocks": 8,
+      "during an export of that": 16,
+      "after that export": 8,
+      "that one hidden": 0,
+      "that one shown again": 8,
       "the layer removed": 0,
     });
   });
@@ -1248,6 +1257,103 @@ describe("movement_extraction", () => {
   });
 
   for (const name of ["movement_extraction-moved", "movement_extraction-difference"]) {
+    test(`shows on the screen as it is exported: ${name}`, () => {
+      const { picture, screen } = drawings[name]!;
+      const onBlack = picture.pixels.map((value, i) => (i % 4 === 3 ? 255 : value));
+      expect(
+        differing({ ...picture, pixels: onBlack }, screen, COLOUR_TOLERANCE),
+      ).toBeLessThanOrEqual(PIXEL_TOLERANCE);
+      addsNoLight(name);
+    });
+  }
+});
+
+describe("datamosh", () => {
+  const places = () => draw("the places");
+  /** How many of the pixels that aren't near an edge don't come from so far to the left and above. A pixel is a level. */
+  const notFrom = (name: string, x: number, y: number) => {
+    const [from, seen] = [places(), draw(name)];
+    let count = 0;
+    for (let row = 70; row < 130; row++) {
+      for (let column = 80; column < 220; column++) {
+        const expected = pixelAt(from, column - x, row - y);
+        const actual = pixelAt(seen, column, row);
+        count += Number(expected.some((value, i) => Math.abs(value - actual[i]!) > 4));
+      }
+    }
+    return count;
+  };
+  /** Of 8400. In a few blocks nothing tells how far they moved. */
+  const FEW = 400;
+
+  test("another layer drags the picture along, as far as it moves", () => {
+    expect(notFrom("datamosh of another layer", 20, 10)).toBeLessThan(FEW);
+  });
+
+  test("twice as far with twice the strength", () => {
+    expect(notFrom("datamosh of another layer, twice as strong", 40, 20)).toBeLessThan(FEW);
+  });
+
+  for (const size of [4, 64]) {
+    test(`on blocks of ${size}`, () => {
+      expect(notFrom(`datamosh of another layer, on blocks of ${size}`, 20, 10)).toBeLessThan(FEW);
+    });
+  }
+
+  test("not at all if it is slower than the threshold", () => {
+    expect(notFrom("datamosh of another layer, slower than the threshold", 0, 0)).toBeLessThan(FEW);
+  });
+
+  test("half a pixel in each step adds up", () => {
+    expect(notFrom("datamosh of a slow layer", 20, 0)).toBeLessThan(FEW);
+  });
+
+  for (const name in SAME_DRAGS) {
+    test(`drags the same ${name}`, () => {
+      expect(
+        differing(draw("datamosh of another layer"), draw(`datamosh ${name}`), 0),
+      ).toBe(0);
+    });
+  }
+
+  for (const name in NO_DRAGS) {
+    test(`drags nothing: ${name}`, () => {
+      expect(differing(places(), draw(`datamosh, ${name}`), 0)).toBe(0);
+    });
+  }
+
+  for (const [name, [, part]] of Object.entries(HEALINGS)) {
+    test(`what changes where it is ${name}`, () => {
+      const colour = [200, 60, 120].map((value) => value * (1 - part / 2));
+      isNear(colourAt(`datamosh ${name}`, 150, 100), [...colour, 255]);
+    });
+  }
+
+  test("a picture that stands still stays exactly as it is", () => {
+    expect(
+      differing(original, draw("datamosh of a picture that stands still"), 0),
+    ).toBe(0);
+  });
+
+  test("a picture that loads late is there at once", () => {
+    expect(differing(places(), draw("datamosh of a picture that loads late"), 0)).toBe(0);
+  });
+
+  test("what moves over nothing takes its shape along", () => {
+    const [seen, truth] = ["datamosh of", ""].map((of) =>
+      draw(of ? "datamosh of something that moves over nothing" : "something that moved over nothing"),
+    );
+    const isThere = (picture: Picture) => picture.pixels.filter((_, i) => i % 4 === 3 && picture.pixels[i]! > 128).length;
+    let missing = 0;
+    for (let i = 3; i < truth!.pixels.length; i += 4) {
+      missing += Number(truth!.pixels[i]! - seen!.pixels[i]! > ROUNDING);
+    }
+    // Where something is now, something is seen. What is left behind is less than that.
+    expect(missing).toBe(0);
+    expect(isThere(seen!)).toBeLessThan(2 * isThere(truth!));
+  });
+
+  for (const name of ["datamosh-moved", "datamosh-guided"]) {
     test(`shows on the screen as it is exported: ${name}`, () => {
       const { picture, screen } = drawings[name]!;
       const onBlack = picture.pixels.map((value, i) => (i % 4 === 3 ? 255 : value));

@@ -181,8 +181,9 @@ const draw = async (request: SceneRequest) => {
       mask_to: "baseLayerId",
       mask_from: "maskLayerId",
       rgblend: "blendLayerId",
+      datamosh: "movementLayerId",
     }[type as string];
-    if (field) {
+    if (field && layer !== undefined) {
       chooseLayers.push(() => (state[field] = ids[layer]));
       unchooseLayers.push(() => {
         if (request.unchosen === "none") state[field] = null;
@@ -467,6 +468,13 @@ const countTextures = async (picture: string) => {
   const movement = { ...defaultsOf("movement_extraction"), id: nextId++, delay: 4 };
   step("one that compares with step 4", () => (scene.layers[0].shaders = [movement]));
   step("with a shorter delay", () => (movement.delay = 1));
+  const mosh = { ...defaultsOf("datamosh"), id: nextId++ };
+  step("one that drags", () => (scene.layers[0].shaders = [mosh]));
+  step("with larger blocks", () => (mosh.blockSize = 50));
+  step("during an export of that", () => (end = library.keepPicturesApart(SCENE)));
+  step("after that export", () => end());
+  step("that one hidden", () => (mosh.visible = false));
+  step("that one shown again", () => (mosh.visible = true));
   store.setStore(`${SCENE}.layers`, []);
   showFrame();
   seen["the layer removed"] = watch.made.size;

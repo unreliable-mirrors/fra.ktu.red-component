@@ -82,8 +82,18 @@ gives those that were made before this step, with their places in the scene. How
 - They are gone when time jumps back, and when the scene gets another size, and while the shader or its layer is hidden.
 - If the layer can be elsewhere by now, the shader has to say where it draws, or it would be cut off.
 - Such a shader extends `EarlierPicturesShader`, which takes care of both.
+- A shader that goes on from its own last result, see Datamosh, extends `LastResultShader` instead. It says how the result of a
+  step is drawn from the one before, in `drawResult`, and the rest is done: the result is made once for each step, is as large as
+  the scene, and begins afresh with the true picture when time jumps, when `refresh` asks for it, and when the picture of a layer
+  has only now been loaded. `step.now("name", …)` and `step.earlier("name")` are for other textures that the next step needs.
 - **An app that draws a scene from its start while it also shows it,** such as for an export, calls
   `const end = keepPicturesApart(sceneStateId)` before, and `end()` after. The pictures of what is shown wait meanwhile.
+
+### Finding movement
+
+Datamosh finds where each block of the picture was in the step before: first roughly in small pictures (`coarse.frag`), then to a
+part of a pixel (`fine.frag`). ADR 0015 in the docs has why, and how well it does. A movement is two numbers of 16 bits in the
+four channels of a pixel, see `movement.frag`, as not every graphics card can draw floats.
 
 ### Noise
 

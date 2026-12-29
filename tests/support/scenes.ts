@@ -403,6 +403,15 @@ export const REFERENCE_SCENES: Record<string, SceneRequest> = {
     show: "difference",
     rest: "colour",
   }),
+  "datamosh-moved": onWay("datamosh", { blockSize: 8 }),
+  "datamosh-guided": {
+    layers: [{ picture: TEST_PICTURE }, { picture: COLOURS, visible: false }],
+    shaders: [{ type: "datamosh", layer: 1, healing: 0.02, strength: 1.5 }],
+    moments: Array.from({ length: 16 }, (_, i) => ({
+      time: i,
+      layers: [{}, { rotation: 0, angle: 3 * i }],
+    })),
+  },
   "rgblend-transparent": {
     layers: [
       { picture: COLOURS },
@@ -1156,6 +1165,173 @@ export const NO_MOVEMENTS: Record<string, SceneRequest> = {
     layers: [{ picture: FLAT_PICTURE }],
     shaders: [{ type: "adjustment" }, { type: "movement_extraction" }],
     moments: [1, 1, 1, 1.05].map((brightness, time) => ({ time, shaders: [{ brightness }] })),
+  },
+};
+
+/** Another layer, which isn't seen, moves by so many pixels in each step. */
+const guideAt = (x: number, y = 0) => ({ panX: 0.5 + x / 300, panY: 0.5 + y / 200 });
+const DRAG = { type: "datamosh", layer: 1, healing: 0, threshold: 0 };
+const guided = (
+  shaders: ShaderRequest[] = [DRAG],
+  scene: Partial<SceneRequest> = {},
+  picture = PLACES,
+): SceneRequest => ({
+  layers: [{ picture, shaders }, { picture: COLOURS, visible: false }],
+  moments: guideMoments(),
+  ...scene,
+});
+/** By 20 pixels to the right, and 10 down. */
+const guideMoments = (from = 0, steps = 5): Moment[] =>
+  Array.from({ length: steps + 1 }, (_, i) => ({
+    time: from + i,
+    layers: [{}, guideAt(4 * i, 2 * i)],
+  }));
+const onSceneInstead = ({ layers, ...rest }: SceneRequest): SceneRequest => ({
+  ...rest,
+  layers: layers.map((layer) => ({ ...layer, shaders: [] })),
+  shaders: layers[0]!.shaders,
+});
+
+/** All of these look the same. */
+export const SAME_DRAGS: Record<string, SceneRequest> = {
+  "on the scene": onSceneInstead(guided()),
+  "drawn a second time": guided(),
+  "under a shader on the scene": guided([DRAG], { shaders: [{ type: "adjustment" }] }),
+  "after a shader that needs room": guided([ROOM, DRAG]),
+  "before a shader that needs room": guided([DRAG, ROOM]),
+  "drawn many times": guided([DRAG], {
+    moments: guideMoments().flatMap((moment) => [
+      moment,
+      { time: moment.time + 0.4, layers: [{}, guideAt(100)] },
+      { time: moment.time + 0.8, layers: [{}, guideAt(-40)] },
+    ]),
+  }),
+  "edited while time stands still": guided([DRAG], {
+    moments: guideMoments().flatMap((moment) => [
+      { time: moment.time, layers: [{}, guideAt(-30, 20)] },
+      moment,
+    ]),
+  }),
+  "after an export": guided([DRAG], {
+    moments: [
+      ...guideMoments().slice(0, 3),
+      { time: 0, apart: "begins" },
+      { time: 1, layers: [{}, guideAt(50)] },
+      { time: 2, layers: [{}, guideAt(20)], apart: "ends", undrawn: true },
+      ...guideMoments().slice(3),
+    ],
+  }),
+  "in an export": guided([DRAG], {
+    moments: [
+      ...guideMoments(7),
+      { ...guideMoments()[0]!, apart: "begins" },
+      ...guideMoments().slice(1),
+    ],
+  }),
+};
+
+/** In these the true picture is seen. */
+export const NO_DRAGS: Record<string, SceneRequest> = {
+  "time jumps back": guided([DRAG], { moments: [...guideMoments(3), { time: 1 }] }),
+  "time jumps far ahead": guided([DRAG], { moments: [...guideMoments(), { time: 60 }] }),
+  "in an export that just began": guided([DRAG], {
+    moments: [...guideMoments(), { time: 6, apart: "begins" }],
+  }),
+  "the shader hidden and shown again on a layer": guided([DRAG], {
+    moments: [...guideMoments(), ...hideAndShow(6, "onLayers")],
+  }),
+  "the shader hidden and shown again on the scene": onSceneInstead(
+    guided([DRAG], { moments: [...guideMoments(), ...hideAndShow(6, "shaders")] }),
+  ),
+  "a signal refreshes it": guided(
+    // It is 1 at the end.
+    [{ ...DRAG, signaledFields: { refresh: "scene.elapsedTime" } }],
+    { moments: guideMoments(25) },
+  ),
+  "nothing moves": guided([{ ...DRAG, layer: undefined }]),
+  "at strength 0": guided([{ ...DRAG, strength: 0 }]),
+  "of a background, which never moves": {
+    ...guided(),
+    layers: [
+      { picture: PLACES, shaders: [DRAG] },
+      { type: "background", picture: "", color: "#c04080", visible: false },
+    ],
+  },
+  "its other layer is removed, and it moves by itself again": guided([DRAG], {
+    then: [{}, "removed"],
+    moments: [0, 1, 2].map((time) => ({ time })),
+  }),
+};
+
+/** One colour that turns into another where it is, and what is seen some steps later. */
+const changing = (fields: object, steps = 10): SceneRequest => ({
+  layers: [{ picture: FLAT_PICTURE }],
+  shaders: [{ type: "adjustment" }, { type: "datamosh", ...fields }],
+  moments: [
+    { time: 0 },
+    ...Array.from({ length: steps }, (_, i) => ({
+      time: i + 1,
+      shaders: [{ brightness: 0.5 }],
+    })),
+  ],
+});
+export const HEALINGS: Record<string, [fields: object, ofTheNew: number]> = {
+  "never heals": [{ healing: 0 }, 0],
+  "heals little by little": [{ healing: 0.1 }, 1 - 0.9 ** 10],
+  "is the true picture": [{ healing: 1 }, 1],
+};
+
+const mosh = (fields: object = {}, scene: Partial<SceneRequest> = {}): SceneRequest => ({
+  layers: [
+    {
+      picture: TEST_PICTURE,
+      ...smallAt(60, 100, 0.4),
+      shaders: [{ type: "datamosh", healing: 0, ...fields }],
+    },
+  ],
+  moments: Array.from({ length: 21 }, (_, i) => ({
+    time: i,
+    layers: [smallAt(60 + 6 * i, 100, 0.4)],
+  })),
+  ...scene,
+});
+const datamoshes: Record<string, SceneRequest> = {
+  "the places": { layers: [{ picture: PLACES }] },
+  "datamosh of another layer": guided(),
+  "datamosh of another layer, twice as strong": guided([{ ...DRAG, strength: 2 }]),
+  "datamosh of another layer, on blocks of 4": guided([{ ...DRAG, blockSize: 4 }]),
+  "datamosh of another layer, on blocks of 64": guided([{ ...DRAG, blockSize: 64 }]),
+  "datamosh of another layer, slower than the threshold": guided([{ ...DRAG, threshold: 6 }]),
+  "datamosh of a slow layer": guided([DRAG], {
+    moments: Array.from({ length: 41 }, (_, i) => ({
+      time: i,
+      layers: [{}, guideAt(i / 2)],
+    })),
+  }),
+  ...Object.fromEntries(
+    Object.entries(SAME_DRAGS).map(([name, scene]) => [`datamosh ${name}`, scene]),
+  ),
+  ...Object.fromEntries(
+    Object.entries(NO_DRAGS).map(([name, scene]) => [`datamosh, ${name}`, scene]),
+  ),
+  ...Object.fromEntries(
+    Object.entries(HEALINGS).map(([name, [fields]]) => [`datamosh ${name}`, changing(fields)]),
+  ),
+  "datamosh of a picture that stands still": {
+    layers: [{ picture: TEST_PICTURE }],
+    shaders: [{ type: "datamosh", threshold: 0 }],
+    moments: Array.from({ length: 10 }, (_, time) => ({ time })),
+  },
+  "datamosh of something that moves over nothing": mosh(),
+  "something that moved over nothing": {
+    layers: [{ picture: TEST_PICTURE, ...smallAt(180, 100, 0.4) }],
+  },
+  // Nothing is there when it begins, and the picture has to be seen although it never heals.
+  "datamosh of a picture that loads late": {
+    layers: [{ type: "background", picture: "", color: "#203040" }, { picture: "" }],
+    shaders: [{ type: "datamosh", healing: 0 }],
+    then: [{}, { picture: another(PLACES, "late") }],
+    moments: [{ time: 1 }, { time: 2 }],
   },
 };
 
@@ -1930,6 +2106,7 @@ const vhsScenes: Record<string, SceneRequest> = {
 export const CHECK_SCENES: Record<string, SceneRequest> = {
   ...drips,
   ...vhsScenes,
+  ...datamoshes,
   ...divided,
   ...splits,
   ...Object.fromEntries(

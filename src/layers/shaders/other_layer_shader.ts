@@ -10,6 +10,48 @@ import { DataStore } from "../../ktu/ui/core/data_store.js";
 import type { DisplayLayer } from "../display/display_layer.js";
 import { ShaderLayer } from "./shader_layer.js";
 
+export const findLayer = (
+  sceneStateId: string,
+  layerId: number | null | undefined,
+): DisplayLayer | undefined =>
+  layerId == null
+    ? undefined
+    : DataStore.getInstance().getStore("instances." + sceneStateId + ".layers.!" + layerId);
+
+/**
+ * The picture of a layer. `matrix` then turns a place in the picture that a shader gets into one in that of the layer, and
+ * `tint` is what its colours have to be multiplied by. Without a layer, or before its picture is there, it is an empty one.
+ */
+export const readOtherLayer = (
+  filterManager: FilterSystem,
+  layer: DisplayLayer | undefined,
+  matrix: Matrix,
+  tint: Float32Array,
+): TextureSource => {
+  const sprite = layer?.mainSprite;
+  const texture = sprite?.texture;
+
+  // No layer is chosen, it was removed, or its picture isn't there yet.
+  if (
+    !sprite ||
+    !texture ||
+    texture === Texture.EMPTY ||
+    texture.destroyed ||
+    !texture.source ||
+    texture.source.destroyed
+  ) {
+    matrix.identity();
+    tint.fill(1);
+    return Texture.EMPTY.source;
+  }
+
+  filterManager
+    .calculateSpriteMatrix(matrix, sprite)
+    .prepend(texture.textureMatrix.mapCoord);
+  tint.set(new Color(sprite.tint).toRgbArray());
+  return texture.source;
+};
+
 /** A shader that also reads the picture of another layer, where that layer is in the scene. */
 export abstract class OtherLayerShader extends ShaderLayer {
   /** The field that has the id of the other layer. */
@@ -37,40 +79,12 @@ export abstract class OtherLayerShader extends ShaderLayer {
   }
 
   private placeOtherLayer(filterManager: FilterSystem): void {
-    const matrix = this.uniforms.uniforms[this.matrixUniform] as Matrix;
-    const tint = this.uniforms.uniforms.uOtherTint as Float32Array;
-    const sprite = this.getOtherLayer()?.mainSprite;
-    const texture = sprite?.texture;
-
-    // No layer is chosen, it was removed, or its picture isn't there yet.
-    if (
-      !sprite ||
-      !texture ||
-      texture === Texture.EMPTY ||
-      texture.destroyed ||
-      !texture.source ||
-      texture.source.destroyed
-    ) {
-      matrix.identity();
-      tint.fill(1);
-      this.shader.resources[this.textureUniform] = Texture.EMPTY.source;
-      return;
-    }
-
-    filterManager
-      .calculateSpriteMatrix(matrix, sprite)
-      .prepend(texture.textureMatrix.mapCoord);
-    this.shader.resources[this.textureUniform] = texture.source;
-    tint.set(new Color(sprite.tint).toRgbArray());
-  }
-
-  private getOtherLayer(): DisplayLayer | undefined {
-    const layerId = this.getFieldValue(this.layerField);
-    if (layerId === undefined) {
-      return undefined;
-    }
-    return DataStore.getInstance().getStore(
-      "instances." + this.sceneStateId + ".layers.!" + layerId,
+    const { uniforms } = this.uniforms;
+    this.shader.resources[this.textureUniform] = readOtherLayer(
+      filterManager,
+      findLayer(this.sceneStateId, this.getFieldValue(this.layerField)),
+      uniforms[this.matrixUniform] as Matrix,
+      uniforms.uOtherTint as Float32Array,
     );
   }
 }

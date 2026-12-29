@@ -168,6 +168,10 @@ import {
   DripShader,
   type DripShaderState,
 } from "../layers/shaders/drip/drip_shader.js";
+import {
+  DatamoshShader,
+  type DatamoshShaderState,
+} from "../layers/shaders/datamosh/datamosh_shader.js";
 
 export const subscribeToShaderUpdates = (sceneStateId: string) => {
   DataStore.getInstance().setStore(
@@ -494,6 +498,13 @@ export const subscribeToShaderUpdates = (sceneStateId: string) => {
               shaderInstance = new VhsShader(
                 sceneStateId,
                 shader as VhsShaderState,
+                sceneStateId + ".shaders",
+              );
+              break;
+            case "datamosh":
+              shaderInstance = new DatamoshShader(
+                sceneStateId,
+                shader as DatamoshShaderState,
                 sceneStateId + ".shaders",
               );
               break;

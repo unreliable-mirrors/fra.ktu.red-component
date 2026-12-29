@@ -5,12 +5,7 @@ import {
   Texture,
   TextureSource,
 } from "pixi.js";
-import { DataStore } from "../ktu/ui/core/data_store.js";
-
-/** The scene's time is counted in steps of 1/30 second, however often it is drawn. */
-const STEP_MS = 1000 / 30;
-/** Times are sums of fractions, and one that is a hair too small must not miss its step. */
-const ROUNDING_MS = 0.01;
+import { getSceneTime, Shows } from "./shows.js";
 
 export type EarlierPicture = {
   /** The upper left part of it, `used` wide and high, is the picture. Its colours are multiplied by alpha. */
@@ -40,31 +35,8 @@ type Kept = {
 type Show = {
   /** The newest first. */
   pictures: Kept[];
-  /** The step and the time that were drawn last. */
+  /** The step that was drawn last. */
   step: number | undefined;
-  time: number;
-  /** Of the scene. */
-  size: string;
-};
-
-const everyOne = new Set<EarlierPictures>();
-/** For each scene, whoever draws it apart from the others now. The last one is the one that draws. */
-const drawnApart = new Map<string, object[]>();
-const NOT_APART = {};
-
-/**
- * For whatever draws a scene from its beginning, such as an export, while something else shows it too. Shaders that keep
- * earlier pictures then begin without any. The function that this returns ends that: they go on with those they had.
- */
-export const keepPicturesApart = (sceneStateId: string): (() => void) => {
-  const show = {};
-  const shows = drawnApart.get(sceneStateId) ?? [];
-  drawnApart.set(sceneStateId, [...shows, show]);
-  return () => {
-    const others = drawnApart.get(sceneStateId)!.filter((other) => other !== show);
-    drawnApart.set(sceneStateId, others);
-    for (const one of everyOne) one.forget(show);
-  };
 };
 
 /**
@@ -73,16 +45,22 @@ export const keepPicturesApart = (sceneStateId: string): (() => void) => {
  * jumps back, or the scene gets another size, they are gone.
  */
 export class EarlierPictures {
-  private shows = new Map<object, Show>();
+  private shows: Shows<Show>;
 
   constructor(private sceneStateId: string) {
-    everyOne.add(this);
+    this.shows = new Shows<Show>(
+      sceneStateId,
+      () => ({ pictures: [], step: undefined }),
+      ({ pictures }) => {
+        for (const { texture } of pictures) texture.destroy(true);
+      },
+    );
   }
 
   /** Those made before this step, and due at most so many steps ago. The newest first. */
   get(mostStepsAgo: number): EarlierPicture[] {
-    const { step } = this.getTime();
-    return this.getShow()
+    const { step } = getSceneTime(this.sceneStateId);
+    return this.shows.get()
       .pictures.filter(
         ({ madeIn, dueIn }) => madeIn < step && step - dueIn <= mostStepsAgo,
       )
@@ -94,9 +72,9 @@ export class EarlierPictures {
    * least that many steps. Undefined if there was none yet, and "nothing" if there was nothing to keep any more.
    */
   at(stepsAgo: number): EarlierPicture | "nothing" | undefined {
-    const { step } = this.getTime();
+    const { step } = getSceneTime(this.sceneStateId);
     const then = step - stepsAgo;
-    const picture = this.getShow().pictures.find(({ madeIn }) => madeIn <= then);
+    const picture = this.shows.get().pictures.find(({ madeIn }) => madeIn <= then);
     if (!picture) return undefined;
     return picture.goneIn !== undefined && picture.goneIn <= then
       ? "nothing"
@@ -115,15 +93,15 @@ export class EarlierPictures {
     spacing: number,
     count: number,
   ): void {
-    const show = this.getShow();
-    const { step, time } = this.getTime();
+    const show = this.shows.get();
+    const { step, time } = getSceneTime(this.sceneStateId);
     const { pictures } = show;
     const due = Math.floor(step / spacing) * spacing;
     const isDue = due > (show.step ?? step - 1);
     // While time stands still, what is edited, or loads only now, is in the picture of this moment too.
     const again = !isDue && pictures[0]?.madeAt === time;
     show.step = step;
-    show.time = time;
+    this.shows.drawnAt(time);
 
     if (isDue || again) {
       const old = again
@@ -153,49 +131,15 @@ export class EarlierPictures {
 
   /** Frees everything. It can be used again. */
   clear(): void {
-    for (const show of [...this.shows.keys()]) this.forget(show);
+    this.shows.clear();
   }
 
   destroy(): void {
-    this.clear();
-    everyOne.delete(this);
-  }
-
-  /** Only for `keepPicturesApart`. */
-  forget(key: object): void {
-    for (const { texture } of this.shows.get(key)?.pictures ?? []) {
-      texture.destroy(true);
-    }
-    this.shows.delete(key);
+    this.shows.destroy();
   }
 
   private describe({ texture, used, place, dueIn }: Kept, step: number): EarlierPicture {
     return { texture, used, place, stepsAgo: step - dueIn };
-  }
-
-  private getTime(): { step: number; time: number } {
-    const time: number =
-      DataStore.getInstance().getStore(
-        "instances." + this.sceneStateId + ".elapsedTime",
-      ) || 0;
-    return { step: Math.floor((time + ROUNDING_MS) / STEP_MS), time };
-  }
-
-  private getShow(): Show {
-    const key = drawnApart.get(this.sceneStateId)?.at(-1) ?? NOT_APART;
-    const { time } = this.getTime();
-    const store = DataStore.getInstance();
-    const size = ["width", "height"]
-      .map((side) => store.getStore(this.sceneStateId + "." + side))
-      .join("x");
-    const show = this.shows.get(key);
-    if (show && time >= show.time && size === show.size) {
-      return show;
-    }
-    this.forget(key);
-    const next = { pictures: [], step: undefined, time, size };
-    this.shows.set(key, next);
-    return next;
   }
 
   /** Into `old` if it is there and fits. The format is that of the input, so nothing is rounded. */

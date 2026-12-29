@@ -130,6 +130,10 @@ import {
   type DripShaderState,
 } from "../shaders/drip/drip_shader.js";
 import {
+  DatamoshShader,
+  type DatamoshShaderState,
+} from "../shaders/datamosh/datamosh_shader.js";
+import {
   StrobeShader,
   type StrobeShaderState,
 } from "../shaders/strobe/strobe_shader.js";
@@ -512,6 +516,13 @@ export abstract class DisplayLayer extends BaseLayer {
             layer = new VhsShader(
               this.sceneStateId,
               shader as VhsShaderState,
+              this.sceneStateId + ".layers.!" + this._state.id + ".shaders",
+            );
+            break;
+          case "datamosh":
+            layer = new DatamoshShader(
+              this.sceneStateId,
+              shader as DatamoshShaderState,
               this.sceneStateId + ".layers.!" + this._state.id + ".shaders",
             );
             break;
