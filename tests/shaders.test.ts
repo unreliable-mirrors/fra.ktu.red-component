@@ -41,8 +41,10 @@ import {
   NO_DRAGS,
   NO_FEEDBACKS,
   NO_MOVEMENTS,
+  NO_SLICES,
   ODD_ENGRAVINGS,
   ODD_FEEDBACKS,
+  ODD_SLICES,
   OTHER_VALUES,
   PLACED_SHADERS,
   READ_ANOTHER_LAYER,
@@ -53,6 +55,7 @@ import {
   SAME_FEEDBACKS,
   SAME_MOVEMENTS,
   SAME_ONIONS,
+  SAME_SLICES,
   SEEDS,
   SHADOW_PLACES,
   SPLIT,
@@ -149,7 +152,7 @@ describe("reference pictures", () => {
 });
 
 /** What these do with their default values is nothing. */
-const CHANGES_NOTHING = ["adjustment", "datamosh", "feedback", "onion_skin"];
+const CHANGES_NOTHING = ["adjustment", "datamosh", "feedback", "onion_skin", "time_slice"];
 
 /** How far these move or spread colours, in pixels, so what is transparent can get some of them. */
 const REACH: Record<string, number> = {
@@ -1325,6 +1328,15 @@ describe("onion_skin", () => {
       "steps left out": 3,
       "that zoom hidden": 0,
       "that zoom shown again": 2,
+      // The picture of now, and the copies of eight steps on each page.
+      "one that slices time": 2,
+      "a second later": 5,
+      "with a shorter length": 5,
+      "during an export of the slices": 6,
+      "after the export of the slices": 5,
+      "time jumps back for the slices": 5,
+      "the slices hidden": 0,
+      "the slices shown again": 2,
       "the layer removed": 0,
     });
   });
@@ -1630,6 +1642,108 @@ describe("feedback", () => {
   }
 
   for (const name of ["feedback-moved", "feedback-away"]) {
+    test(`shows on the screen as it is exported: ${name}`, () => {
+      const { picture, screen } = drawings[name]!;
+      const onBlack = picture.pixels.map((value, i) => (i % 4 === 3 ? 255 : value));
+      expect(
+        differing({ ...picture, pixels: onBlack }, screen, COLOUR_TOLERANCE),
+      ).toBeLessThanOrEqual(PIXEL_TOLERANCE);
+      addsNoLight(name);
+    });
+  }
+});
+
+describe("time_slice", () => {
+  const NAME = "time_slice of an edge";
+  /** Ten slices, and where the edge was that each of them shows. */
+  const slices = (edgeOf: (i: number) => number): [Rectangle, number][] =>
+    Array.from({ length: 10 }, (_, i) => [[Math.max(edgeOf(i), 0), 20 * i, 300, 20 * i + 20], 255]);
+
+  test("each slice shows an earlier moment than the one above it", () => {
+    expect(wrong(NAME, ...slices((i) => 150 - 15 * i))).toBe(0);
+    isNear(colourAt(NAME, 200, 190), [200, 60, 120, 255]);
+  });
+
+  for (const name in SAME_SLICES) {
+    test(`looks the same ${name}`, () => {
+      expect(differing(draw(NAME), draw(`time_slice ${name}`), ROUNDING)).toBe(0);
+    });
+  }
+
+  for (const name in NO_SLICES) {
+    test(`shows only the picture of now: ${name}`, () => {
+      expect(
+        differing(draw("time_slice, the picture of now"), draw(`time_slice, ${name}`), 0),
+      ).toBe(0);
+    });
+  }
+
+  test("shows the oldest that there is until enough was seen", () => {
+    expect(wrong("time_slice after five steps", ...slices((i) => 25 - 15 * i))).toBe(0);
+  });
+
+  test("goes in any direction", () => {
+    const upwards = slices((i) => 15 + 15 * i);
+    expect(wrong("time_slice upwards", ...upwards)).toBe(0);
+    expect(wrong("time_slice to the right", [[100, 0, 300, 200], 255])).toBe(0);
+    expect(wrong("time_slice to the left", [[10, 0, 300, 200], 255])).toBe(0);
+    // The first slice is where the layer begins, and nothing of now is on the left of it.
+    expect(wrong("time_slice to the right, of a layer", [[150, 0, 300, 200], 255])).toBe(0);
+  });
+
+  for (const [name, now] of [["time_slice, smooth", 30], ["time_slice, smooth, between two steps", 30.5]] as const) {
+    test(`mixes what is between two moments: ${name}`, () => {
+      const picture = draw(name);
+      let count = 0;
+      for (let y = 0; y < picture.height; y++) {
+        const then = now - (27 * y) / (picture.height - 1);
+        for (let x = 2; x < picture.width; x += 5) {
+          const isFilled = (step: number) => Number(x + 0.5 >= 5 * step);
+          // That of now is there too, and all others are of whole steps.
+          const newer = then > 30 ? now : Math.floor(then) + 1;
+          const share = (newer - then) / (newer - Math.ceil(newer - 1));
+          const expected = 255 * (isFilled(newer) * (1 - share) + isFilled(Math.ceil(newer - 1)) * share);
+          count += Number(Math.abs(alphaAt(picture, x, y) - expected) > ROUNDING + 1);
+        }
+      }
+      expect(count).toBe(0);
+    });
+  }
+
+  test("by brightness, what is darker shows an earlier moment", () => {
+    // Where it is grey now the picture is 15 steps old, and where the shape is now it is 17.
+    const [shape, grey] = [[200, 60, 120, 255], [128, 128, 128, 255]];
+    const { width, height, pixels } = draw("time_slice by brightness");
+    let count = 0;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        // At the edges of the shape of now it is in between.
+        if ([220, 280].some((edge) => Math.abs(x - edge) < 4) || [80, 120].some((edge) => Math.abs(y - edge) < 4)) continue;
+        const expected = x >= 115 && x < 175 && y >= 80 && y < 120 ? shape : grey;
+        count += Number(expected.some((value, i) => Math.abs(value - pixels[4 * (y * width + x) + i]!) > ROUNDING));
+      }
+    }
+    expect(count).toBe(0);
+  });
+
+  test("what stands still has all its details, though the copies are smaller", () => {
+    expect(differing(original, draw("time_slice, still, with small copies"), 0)).toBe(0);
+  });
+
+  test("smaller copies show the same, only less sharp", () => {
+    const [whole, small] = [draw(NAME), draw("time_slice, with small copies")];
+    // Only next to the edge, and between the slices.
+    expect(differing(whole, small, 30)).toBeLessThan(200 * 6 + 9 * 2 * 150);
+    addsNoLight("time_slice, with small copies");
+  });
+
+  for (const name in ODD_SLICES) {
+    test(`draws a still picture as it is, with ${name}`, () => {
+      expect(differing(original, draw(`time_slice with ${name}`), 0)).toBe(0);
+    });
+  }
+
+  for (const name of ["time_slice-moved", "time_slice-slanted", "time_slice-squares"]) {
     test(`shows on the screen as it is exported: ${name}`, () => {
       const { picture, screen } = drawings[name]!;
       const onBlack = picture.pixels.map((value, i) => (i % 4 === 3 ? 255 : value));

@@ -2,10 +2,11 @@ import {
   type FilterSystem,
   type Point,
   Rectangle,
-  Texture,
-  TextureSource,
+  type Texture,
+  type TEXTURE_FORMATS,
 } from "pixi.js";
-import { getSceneTime, Shows } from "./shows.js";
+import { createKeptTexture } from "./last_result.js";
+import { getSceneTime, Shows, STEP_MS } from "./shows.js";
 
 export type EarlierPicture = {
   /** The upper left part of it, `used` wide and high, is the picture. Its colours are multiplied by alpha. */
@@ -16,6 +17,13 @@ export type EarlierPicture = {
   place: Rectangle;
   /** How many steps ago it was due. It can be made later than that, if nothing was drawn in between. */
   stepsAgo: number;
+};
+
+/** When exactly a picture was made. */
+export type Moment = {
+  /** In whole steps, and in steps of the time that went by. */
+  madeStepsAgo: number;
+  age: number;
 };
 
 type Kept = {
@@ -31,8 +39,35 @@ type Kept = {
   goneIn?: number;
 };
 
+/** Where the copies of the preview are, or those of an export. */
+export type PictureStore = {
+  /** Room for a copy of so many pixels, in the upper left part of the frame. `old` is a copy that isn't needed any more. */
+  find(width: number, height: number, format: TEXTURE_FORMATS, old: Texture | undefined): Texture;
+  free(texture: Texture): void;
+  destroy(): void;
+};
+
+/** A texture for each copy, which can have any size. */
+const SEPARATE_TEXTURES: PictureStore = {
+  find(width, height, format, old) {
+    // A layer that turns or grows is a little larger or smaller each time.
+    const fits =
+      old &&
+      old.source.format === format &&
+      old.source.pixelWidth >= width &&
+      old.source.pixelHeight >= height &&
+      old.source.pixelWidth * old.source.pixelHeight <= 2 * width * height;
+    if (fits) return old;
+    old?.destroy(true);
+    return createKeptTexture(width, height, { format, scaleMode: "linear" });
+  },
+  free: (texture) => texture.destroy(true),
+  destroy: () => {},
+};
+
 /** What is kept for the preview, or for an export. */
 type Show = {
+  store: PictureStore;
   /** The newest first. */
   pictures: Kept[];
   /** The step that was drawn last. */
@@ -46,15 +81,26 @@ type Show = {
  */
 export class EarlierPictures {
   private shows: Shows<Show>;
+  private empty: (show: Show) => void;
 
-  constructor(private sceneStateId: string) {
+  constructor(
+    private sceneStateId: string,
+    createStore: () => PictureStore = () => SEPARATE_TEXTURES,
+  ) {
+    const empty = (show: Show) => {
+      for (const { texture } of show.pictures.splice(0)) show.store.free(texture);
+      show.step = undefined;
+    };
     this.shows = new Shows<Show>(
       sceneStateId,
-      () => ({ pictures: [], step: undefined }),
-      ({ pictures }) => {
-        for (const { texture } of pictures) texture.destroy(true);
+      () => ({ store: createStore(), pictures: [], step: undefined }),
+      (show) => {
+        empty(show);
+        show.store.destroy();
       },
+      empty,
     );
+    this.empty = empty;
   }
 
   /** Those made before this step, and due at most so many steps ago. The newest first. */
@@ -81,6 +127,24 @@ export class EarlierPictures {
       : this.describe(picture, step);
   }
 
+  /** All that were made before this very moment, also in this step. The newest first. */
+  getAll(): (EarlierPicture & Moment)[] {
+    const { step, time } = getSceneTime(this.sceneStateId);
+    return this.shows
+      .get()
+      .pictures.filter(({ madeAt }) => madeAt < time)
+      .map((picture) => ({
+        ...this.describe(picture, step),
+        madeStepsAgo: step - picture.madeIn,
+        age: (time - picture.madeAt) / STEP_MS,
+      }));
+  }
+
+  /** Forgets those of whatever draws now. */
+  startAgain(): void {
+    this.empty(this.shows.get());
+  }
+
   /**
    * To be called in each drawing of the shader, before it draws. Keeps the part `place` of `input`, which begins at `start`,
    * both in the scene, if a picture is due. One is due every `spacing` steps, and `count` that were made before are kept.
@@ -95,7 +159,7 @@ export class EarlierPictures {
   ): void {
     const show = this.shows.get();
     const { step, time } = getSceneTime(this.sceneStateId);
-    const { pictures } = show;
+    const { pictures, store } = show;
     const due = Math.floor(step / spacing) * spacing;
     const isDue = due > (show.step ?? step - 1);
     // While time stands still, what is edited, or loads only now, is in the picture of this moment too.
@@ -111,7 +175,7 @@ export class EarlierPictures {
           : undefined;
       const dueIn = again ? old!.dueIn : due;
       if (place.width > 0 && place.height > 0) {
-        const { texture, used } = this.copy(filterManager, input, start, place, old?.texture);
+        const { texture, used } = this.copy(filterManager, input, start, place, store, old?.texture);
         pictures.unshift({
           texture,
           used,
@@ -121,12 +185,12 @@ export class EarlierPictures {
           madeAt: time,
         });
       } else {
-        old?.texture.destroy(true);
+        if (old) store.free(old.texture);
         if (pictures[0]) pictures[0].goneIn ??= step;
       }
     }
     // Fewer are asked for than before.
-    for (const { texture } of pictures.splice(count + 1)) texture.destroy(true);
+    for (const { texture } of pictures.splice(count + 1)) store.free(texture);
   }
 
   /** Frees everything. It can be used again. */
@@ -142,50 +206,32 @@ export class EarlierPictures {
     return { texture, used, place, stepsAgo: step - dueIn };
   }
 
-  /** Into `old` if it is there and fits. The format is that of the input, so nothing is rounded. */
+  /** The format is that of the input, so nothing is rounded. */
   private copy(
     { renderer }: FilterSystem,
     input: Texture,
     start: Point,
     place: Rectangle,
+    store: PictureStore,
     old: Texture | undefined,
   ): Pick<Kept, "texture" | "used"> {
     const { source } = input;
     const { resolution, format } = source;
     const width = Math.ceil(place.width * resolution);
     const height = Math.ceil(place.height * resolution);
-    let texture = old;
-    // A layer that turns or grows is a little larger or smaller each time.
-    const fits =
-      old &&
-      old.source.format === format &&
-      old.source.pixelWidth >= width &&
-      old.source.pixelHeight >= height &&
-      old.source.pixelWidth * old.source.pixelHeight <= 2 * width * height;
-    if (!fits) {
-      old?.destroy(true);
-      texture = new Texture({
-        source: new TextureSource({
-          width,
-          height,
-          format,
-          scaleMode: "linear",
-          // PixiJS would take away what isn't drawn for a while, and this can't be loaded again.
-          autoGarbageCollect: false,
-        }),
-      });
-    }
+    const texture = store.find(width, height, format, old);
+    const { frame } = texture;
     renderer.renderTarget.copyToTexture(
       input,
-      texture!,
+      texture,
       {
         x: Math.round((place.x - start.x) * resolution),
         y: Math.round((place.y - start.y) * resolution),
       },
       { width, height },
-      { x: 0, y: 0 },
+      { x: frame.x, y: frame.y },
     );
-    const { pixelWidth, pixelHeight } = texture!.source;
-    return { texture: texture!, used: [width / pixelWidth, height / pixelHeight] };
+    const { pixelWidth, pixelHeight } = texture.source;
+    return { texture, used: [width / pixelWidth, height / pixelHeight] };
   }
 }

@@ -44,6 +44,8 @@ export type SceneRequest = {
   sameIds?: boolean;
   /** What one shader gives to the next is kept in 16-bit floats, as an app can ask for. */
   floats?: boolean;
+  /** The graphics card says that no side of a texture can be longer. */
+  longestSide?: number;
   /** With its shaders from the start, as a file is opened. Otherwise they are added to what is already drawn. */
   opened?: boolean;
   /** Its things lack these fields, as in a file from before they were added. "video.angle" is one of a single type. */

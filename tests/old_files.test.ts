@@ -47,6 +47,7 @@ const FIRST_FIELDS: Record<string, string> = {
   engraving: `${SHADER} spacing angle curve contrast crossLines crossThreshold color pictureColors paperColor transparent`,
   feedback: `${SHADER} zoom turn shiftX shiftY panX panY amount hueShift front through`,
   edges: `${SHADER} threshold smoothing thickness color pictureColors background backgroundColor soft`,
+  time_slice: `${SHADER} length angle sliceSize delayBy`,
   xerox: `${SHADER} generations exposure drag toner dirt paperColor inkColor transparentPaper newDirt`,
   hlines: `${SHADER} distance thickness`,
   hnoise: `${SHADER} noiseSize lineThickness strength negative`,

@@ -46,7 +46,8 @@ export type ShaderType =
   | "feedback"
   | "edges"
   | "xerox"
-  | "engraving";
+  | "engraving"
+  | "time_slice";
 export type ModulatorType = "lfo" | "random" | "ring" | "compressor";
 
 export const AVAILABLE_LAYERS: LayerType[] = ["background", "video", "camera"];
@@ -98,6 +99,7 @@ export const AVAILABLE_SHADERS: ShaderType[] = [
   "edges",
   "xerox",
   "engraving",
+  "time_slice",
 ];
 export const AVAILABLE_MODULATORS: ModulatorType[] = [
   "lfo",
@@ -122,7 +124,7 @@ export const CATEGORIZED_SHADERS: Record<string, ShaderType[]> = {
     "bichromatic_split",
     "rgblend",
   ],
-  distortion: ["montecarlo", "pixelate", "scramble", "blur", "hsb_blur", "antialias", "kaleidoscope", "drip", "datamosh", "feedback"],
+  distortion: ["montecarlo", "pixelate", "scramble", "blur", "hsb_blur", "antialias", "kaleidoscope", "drip", "datamosh", "feedback", "time_slice"],
   stylize: [
     "anaglyph",
     "crosses",

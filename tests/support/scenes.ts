@@ -523,6 +523,9 @@ export const REFERENCE_SCENES: Record<string, SceneRequest> = {
     ...sceneOf("feedback", { zoom: 0.9, turn: 8, hueShift: 15, front: true }),
     moments: Array.from({ length: 26 }, (_, time) => ({ time })),
   },
+  "time_slice-moved": onWay("time_slice"),
+  "time_slice-slanted": onWay("time_slice", { length: 18, angle: 30, sliceSize: 12 }),
+  "time_slice-squares": onWay("time_slice", { delayBy: "brightness", sliceSize: 14 }),
   "drip-slanted": {
     layers: [
       {
@@ -1259,6 +1262,138 @@ const feedbacks: Record<string, SceneRequest> = {
     ),
   ),
   "light and dark": { layers: [{ picture: LIGHT_AND_DARK }] },
+};
+
+/** Ten slices, each three steps older than the one above it. */
+const SLICES = { type: "time_slice", length: 27, sliceSize: 20 };
+/** All of the scene is filled from there on to the right. It moves five pixels in each step. */
+const edgeAt = (step: number) => ({ panX: 0.5 + (5 * step) / 300 });
+const edgeSteps = (from: number, to: number, stride = 1): Moment[] =>
+  each(from, to)
+    .filter((_, i) => i % stride === 0)
+    .map((moment) => ({ ...moment, layers: [edgeAt(moment.time)] }));
+const timeSlice = (
+  fields: object = {},
+  scene: Partial<SceneRequest> = {},
+  before: ShaderRequest[] = [],
+  after: ShaderRequest[] = [],
+): SceneRequest => ({
+  layers: [{ picture: FLAT_PICTURE, ...edgeAt(0), shaders: [...before, { ...SLICES, ...fields }, ...after] }],
+  moments: edgeSteps(0, 30),
+  ...scene,
+});
+
+/** All of these look the same. */
+export const SAME_SLICES: Record<string, SceneRequest> = {
+  "on the scene": onSceneToo(timeSlice()),
+  "drawn a second time": timeSlice(),
+  "under a shader on the scene": timeSlice({}, { shaders: [{ type: "adjustment" }] }),
+  "after a shader that needs room": timeSlice({}, {}, [ROOM]),
+  "before a shader that needs room": timeSlice({}, {}, [], [ROOM]),
+  "in floats": timeSlice({}, { floats: true }),
+  "drawn many times": timeSlice({}, {
+    moments: edgeSteps(0, 30).flatMap((moment) => [
+      moment,
+      { ...moment, time: moment.time + 0.4 },
+      { ...moment, time: moment.time + 0.8 },
+    ]),
+  }),
+  "with steps that weren't drawn": timeSlice({}, { moments: edgeSteps(0, 30, 3) }),
+  "after much more than a second": timeSlice({}, {
+    moments: [...each(0, 99).map((moment) => ({ ...moment, layers: [edgeAt(moment.time % 7)] })), ...edgeSteps(0, 30).map((moment) => ({ ...moment, time: moment.time + 100 }))],
+  }),
+  "edited while time stands still": timeSlice({}, {
+    moments: edgeSteps(0, 30).flatMap((moment) => [{ ...moment, layers: [edgeAt(50)] }, moment]),
+  }),
+  "with another length for a moment": timeSlice({}, {
+    moments: [
+      ...edgeSteps(0, 15),
+      { time: 15, onLayers: [[{ length: 2 }]] },
+      { time: 15, onLayers: [[{ length: 27 }]] },
+      ...edgeSteps(16, 30),
+    ],
+  }),
+  "in an export": timeSlice({}, {
+    moments: [...edgeSteps(0, 20), { ...edgeSteps(0, 0)[0]!, apart: "begins" }, ...edgeSteps(1, 30)],
+  }),
+  "after an export": timeSlice({}, {
+    moments: [
+      ...edgeSteps(0, 15),
+      { time: 0, apart: "begins", layers: [edgeAt(50)] },
+      ...each(1, 40),
+      { ...edgeSteps(16, 16)[0]!, apart: "ends" },
+      ...edgeSteps(17, 30),
+    ],
+  }),
+  "after time jumps back": timeSlice({}, { moments: [...edgeSteps(20, 60), ...edgeSteps(0, 30)] }),
+};
+
+/** In these only the picture of now is seen. */
+export const NO_SLICES: Record<string, SceneRequest> = {
+  "with a length of 0": timeSlice({ length: 0, sliceSize: 0 }),
+  "with a length below 0": timeSlice({ length: -5 }),
+  "with a length that is no number": timeSlice({ length: NaN }),
+  "with slices larger than the scene": timeSlice({ sliceSize: 500 }),
+  "time jumps back": timeSlice({}, { moments: [...edgeSteps(3, 40), { time: 1, layers: [edgeAt(30)] }] }),
+  "time jumps far ahead": timeSlice({}, { moments: [...edgeSteps(0, 9), { time: 60, layers: [edgeAt(30)] }] }),
+  "in an export that just began": timeSlice({}, {
+    moments: [...edgeSteps(0, 9), { time: 10, apart: "begins", layers: [edgeAt(30)] }],
+  }),
+  "the shader hidden and shown again on a layer": timeSlice({}, {
+    moments: [...edgeSteps(0, 30), ...hideAndShow(31, "onLayers")],
+  }),
+  "the shader hidden and shown again on the scene": onSceneToo(
+    timeSlice({}, { moments: [...edgeSteps(0, 30), ...hideAndShow(31, "shaders")] }),
+  ),
+  "a signal refreshes it": timeSlice(
+    // It is 1 at the end.
+    { signaledFields: { refresh: "scene.elapsedTime" } },
+  ),
+};
+
+/** With settings that are 0, or that nobody can choose but a signal can give. */
+export const ODD_SLICES: Record<string, object> = {
+  "slices below 0": { sliceSize: -3 },
+  "slices thinner than a pixel": { sliceSize: 0.3 },
+  "an endless length and angle": { length: 1e9, angle: 1e9 },
+  "all of it no number": { length: NaN, angle: NaN, sliceSize: NaN },
+  "slices by brightness": { sliceSize: 0.5, delayBy: "brightness" },
+};
+
+const GREY = asAddress(paintTwoColours([128, 128, 128], [128, 128, 128]));
+const timeSlices: Record<string, SceneRequest> = {
+  "time_slice, the picture of now": { layers: [{ picture: FLAT_PICTURE, ...edgeAt(30) }] },
+  "time_slice of an edge": timeSlice(),
+  ...Object.fromEntries(
+    Object.entries(SAME_SLICES).map(([name, scene]) => [`time_slice ${name}`, scene]),
+  ),
+  ...Object.fromEntries(
+    Object.entries(NO_SLICES).map(([name, scene]) => [`time_slice, ${name}`, scene]),
+  ),
+  ...Object.fromEntries(
+    Object.entries(ODD_SLICES).map(([name, fields]) => [
+      `time_slice with ${name}`,
+      { ...sceneOf("time_slice", fields), moments: each(0, 5) },
+    ]),
+  ),
+  "time_slice, smooth": timeSlice({ sliceSize: 0 }),
+  "time_slice, smooth, between two steps": timeSlice({ sliceSize: 0 }, {
+    moments: edgeSteps(0, 30).flatMap((moment) => [moment, { time: moment.time + 0.5, layers: [edgeAt(moment.time + 0.5)] }]),
+  }),
+  "time_slice after five steps": timeSlice({}, { moments: edgeSteps(0, 5) }),
+  "time_slice upwards": timeSlice({ angle: 270 }),
+  "time_slice to the right": onSceneToo(timeSlice({ angle: 0, length: 28 })),
+  "time_slice to the left": onSceneToo(timeSlice({ angle: 180, length: 28 })),
+  "time_slice to the right, of a layer": timeSlice({ angle: 0, length: 28 }),
+  "time_slice by brightness": {
+    layers: [{ picture: GREY }, { picture: FLAT_PICTURE, ...smallAt(40) }],
+    shaders: [{ type: "time_slice", sliceSize: 1, delayBy: "brightness" }],
+    moments: each(0, 30).map((moment) => ({ ...moment, layers: [{}, smallAt(40 + 7 * moment.time)] })),
+  },
+  "a grey picture": { layers: [{ picture: GREY }] },
+  // Its copies are a third as wide and high as the scene.
+  "time_slice, still, with small copies": { ...sceneOf("time_slice"), longestSide: 400, moments: each(0, 40) },
+  "time_slice, with small copies": timeSlice({}, { longestSide: 400 }),
 };
 
 const MOVEMENT = { type: "movement_extraction", delay: 2, softness: 0 };
@@ -2047,6 +2182,7 @@ const USE_A_PLACE: Record<string, SceneRequest> = {
   "onion_skin ": onWay("onion_skin"),
   "movement_extraction ": onWay("movement_extraction"),
   "feedback ": onWay("feedback"),
+  "time_slice ": onWay("time_slice"),
 };
 export const PLACED_SHADERS = Object.keys(USE_A_PLACE);
 
@@ -2493,6 +2629,7 @@ export const CHECK_SCENES: Record<string, SceneRequest> = {
   ...xeroxes,
   ...engravings,
   ...feedbacks,
+  ...timeSlices,
   ...drips,
   ...edgesScenes,
   ...vhsScenes,

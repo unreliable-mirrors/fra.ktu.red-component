@@ -96,6 +96,10 @@ export const MOVEMENTS: Record<string, MovementCheck> = {
     scene: { layers: [mover(0.4)], shaders: [{ type: "datamosh", blockSize: 8 }] },
     moments: steps(0, 90, 0),
   },
+  "Time Slice, on the scene": {
+    scene: { layers: [mover(0.4)], shaders: [{ type: "time_slice" }] },
+    moments: steps(0, 90, 0),
+  },
 };
 
 const FULL: LayerRequest = { picture: PICTURE, fillCanvas: true };
@@ -132,6 +136,7 @@ export const LARGE_MOVEMENTS: Record<string, MovementCheck> = {
     shaders: [{ type: "movement_extraction", delay: 5 }],
   }),
   "1080p, Datamosh": large({ layers: [FULL, LARGE], shaders: [{ type: "datamosh" }] }),
+  "1080p, Time Slice": large({ layers: [FULL, LARGE], shaders: [{ type: "time_slice" }] }),
   "1080p, trails with a Trail fade of 5 %, and six shaders": large(
     {
       layers: [

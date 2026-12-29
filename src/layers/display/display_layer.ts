@@ -146,6 +146,10 @@ import {
   type EngravingShaderState,
 } from "../shaders/engraving/engraving_shader.js";
 import {
+  TimeSliceShader,
+  type TimeSliceShaderState,
+} from "../shaders/time_slice/time_slice_shader.js";
+import {
   StrobeShader,
   type StrobeShaderState,
 } from "../shaders/strobe/strobe_shader.js";
@@ -567,6 +571,13 @@ export abstract class DisplayLayer extends BaseLayer {
             layer = new EngravingShader(
               this.sceneStateId,
               shader as EngravingShaderState,
+              this.sceneStateId + ".layers.!" + this._state.id + ".shaders",
+            );
+            break;
+          case "time_slice":
+            layer = new TimeSliceShader(
+              this.sceneStateId,
+              shader as TimeSliceShaderState,
               this.sceneStateId + ".layers.!" + this._state.id + ".shaders",
             );
             break;

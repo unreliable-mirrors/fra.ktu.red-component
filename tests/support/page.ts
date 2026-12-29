@@ -157,6 +157,16 @@ const readScene = (): string => {
   return base64(pixels);
 };
 
+/** Whatever asks the graphics card is told that. PixiJS asked it already. */
+const limitTextures = (longestSide?: number) => {
+  const { gl } = application().renderer as any;
+  delete gl.getParameter;
+  const getParameter = gl.getParameter.bind(gl);
+  if (longestSide) {
+    gl.getParameter = (name: number) => (name === gl.MAX_TEXTURE_SIZE ? longestSide : getParameter(name));
+  }
+};
+
 /** What `draw` drew last. */
 let drawn = emptyScene(1, 1);
 
@@ -167,6 +177,7 @@ const draw = async (request: SceneRequest) => {
     if (request.sameIds) nextId = firstId;
   }
   seed = request.seed ?? SEED;
+  limitTextures(request.longestSide);
   TexturePool.textureOptions.format = request.floats ? "rgba16float" : undefined;
   store.setStore(`instances.${SCENE}.elapsedTime`, (request.time ?? 0) * 1000);
   const { width, height } = application().canvas;
@@ -318,6 +329,7 @@ const draw = async (request: SceneRequest) => {
 
   const pixels = readScene();
   endApart();
+  limitTextures();
   return {
     width,
     height,
@@ -480,6 +492,20 @@ const countTextures = async (picture: string) => {
   step("steps left out", () => (time += 3));
   step("that zoom hidden", () => (feedback.visible = false));
   step("that zoom shown again", () => (feedback.visible = true));
+  const slice = { ...defaultsOf("time_slice"), id: nextId++ };
+  step("one that slices time", () => (scene.layers[0].shaders = [slice]));
+  step("a second later", () => {
+    for (let i = 0; i < 40; i++) {
+      setTime(++time);
+      showFrame();
+    }
+  });
+  step("with a shorter length", () => (slice.length = 3));
+  step("during an export of the slices", () => (end = library.keepPicturesApart(SCENE)));
+  step("after the export of the slices", () => end());
+  step("time jumps back for the slices", () => (time = 0));
+  step("the slices hidden", () => (slice.visible = false));
+  step("the slices shown again", () => (slice.visible = true));
   store.setStore(`${SCENE}.layers`, []);
   showFrame();
   seen["the layer removed"] = watch.made.size;

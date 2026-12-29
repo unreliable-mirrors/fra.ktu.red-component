@@ -89,6 +89,10 @@ gives those that were made before this step, with their places in the scene. How
   the scene, and begins afresh with the true picture when time jumps, when `refresh` asks for it, and when the picture of a layer
   has only now been loaded. `step.now("name", …)` and `step.earlier("name")` are for other textures that the next step needs.
   `step.steps` is more than 1 if nothing was drawn for some steps, so that a slow computer can make up for them.
+- A shader that needs many of them gives `EarlierPictures` a `SharedTextures`: the copies lie side by side in four textures, and are
+  smaller than a large scene, so that they take 134 MB at most. ADR 0016 in the docs has why. Time Slice does so, extends
+  `RememberingShader` itself, and gets the exact time of each copy from `getAll`. Where nothing changed it shows the picture of now,
+  which is as sharp as ever.
 - **An app that draws a scene from its start while it also shows it,** such as for an export, calls
   `const end = keepPicturesApart(sceneStateId)` before, and `end()` after. The pictures of what is shown wait meanwhile.
 

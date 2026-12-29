@@ -1,7 +1,7 @@
 import { DataStore } from "../ktu/ui/core/data_store.js";
 
 /** The scene's time is counted in steps of 1/30 second, however often it is drawn. */
-const STEP_MS = 1000 / 30;
+export const STEP_MS = 1000 / 30;
 /** Times are sums of fractions, and one that is a hair too small must not miss its step. */
 const ROUNDING_MS = 0.01;
 
@@ -35,7 +35,8 @@ export const keepPicturesApart = (sceneStateId: string): (() => void) => {
 
 /**
  * What a shader remembers of earlier drawings: one for the preview, and one for each export. When time jumps back, or the
- * scene gets another size, it begins with a new one.
+ * scene gets another size, it begins with a new one. With `empty`, it goes on with the old one after a jump, once that is
+ * emptied, so that textures of the same size need not be made again.
  */
 export class Shows<Kept> {
   private shows = new Map<object, { kept: Kept; time: number; size: string }>();
@@ -44,6 +45,7 @@ export class Shows<Kept> {
     private sceneStateId: string,
     private create: () => Kept,
     private free: (kept: Kept) => void,
+    private empty?: (kept: Kept) => void,
   ) {
     everyOne.add(this);
   }
@@ -57,7 +59,14 @@ export class Shows<Kept> {
       .map((side) => store.getStore(this.sceneStateId + "." + side))
       .join("x");
     const show = this.shows.get(key);
-    if (show && time >= show.time && size === show.size) return show.kept;
+    if (show && size === show.size) {
+      if (time >= show.time) return show.kept;
+      if (this.empty) {
+        this.empty(show.kept);
+        show.time = time;
+        return show.kept;
+      }
+    }
     this.forget(key);
     const kept = this.create();
     this.shows.set(key, { kept, time, size });

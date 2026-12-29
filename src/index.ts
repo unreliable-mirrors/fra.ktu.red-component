@@ -65,6 +65,7 @@ export type { DatamoshShaderState } from "./layers/shaders/datamosh/datamosh_sha
 export type { FeedbackShaderState } from "./layers/shaders/feedback/feedback_shader.js";
 export type { EdgesShaderState } from "./layers/shaders/edges/edges_shader.js";
 export type { EngravingShaderState } from "./layers/shaders/engraving/engraving_shader.js";
+export type { TimeSliceShaderState } from "./layers/shaders/time_slice/time_slice_shader.js";
 export { PixelateShader } from "./layers/shaders/pixelate/pixelate_shader.js";
 export { AdjustmentShader } from "./layers/shaders/adjustment/adjustment_shader.js";
 export { BlurShader } from "./layers/shaders/blur/blur_shader.js";
@@ -112,6 +113,7 @@ export { DatamoshShader } from "./layers/shaders/datamosh/datamosh_shader.js";
 export { FeedbackShader } from "./layers/shaders/feedback/feedback_shader.js";
 export { EdgesShader } from "./layers/shaders/edges/edges_shader.js";
 export { EngravingShader } from "./layers/shaders/engraving/engraving_shader.js";
+export { TimeSliceShader } from "./layers/shaders/time_slice/time_slice_shader.js";
 export type { ModulatorState } from "./modulators/imodulator.js";
 export type { LfoModulatorState } from "./modulators/lfo_modulator.js";
 export type { RingModulatorState } from "./modulators/ring_modulator.js";

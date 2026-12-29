@@ -188,6 +188,10 @@ import {
   EngravingShader,
   type EngravingShaderState,
 } from "../layers/shaders/engraving/engraving_shader.js";
+import {
+  TimeSliceShader,
+  type TimeSliceShaderState,
+} from "../layers/shaders/time_slice/time_slice_shader.js";
 
 export const subscribeToShaderUpdates = (sceneStateId: string) => {
   DataStore.getInstance().setStore(
@@ -549,6 +553,13 @@ export const subscribeToShaderUpdates = (sceneStateId: string) => {
               shaderInstance = new EngravingShader(
                 sceneStateId,
                 shader as EngravingShaderState,
+                sceneStateId + ".shaders",
+              );
+              break;
+            case "time_slice":
+              shaderInstance = new TimeSliceShader(
+                sceneStateId,
+                shader as TimeSliceShaderState,
                 sceneStateId + ".shaders",
               );
               break;
