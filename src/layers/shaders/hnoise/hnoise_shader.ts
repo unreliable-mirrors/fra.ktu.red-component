@@ -20,9 +20,9 @@ export class HNoiseShader extends ShaderLayer {
       ...ShaderLayer.getDefaultState(sceneStateId),
       type: "hnoise",
       name: "hnoise_" + getCount(sceneStateId),
-      noiseSize: 1,
-      lineThickness: 1,
-      strength: 0.1,
+      noiseSize: 40,
+      lineThickness: 3,
+      strength: 0.3,
       negative: false,
     };
   }

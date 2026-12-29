@@ -312,7 +312,7 @@ export const REFERENCE_SCENES: Record<string, SceneRequest> = {
   }),
   "bichromatic_split-steps": sceneOf("bichromatic_split", { steps: 4 }),
   "bichromatic_split-flat": sceneOf("bichromatic_split", { flatColors: true }),
-  "light_split-on": sceneOf("light_split", { darken: true, lighten: true }),
+  "light_split-inverse": sceneOf("light_split", { inverse: true }),
   "halftone-cmyk": sceneOf("halftone", { mode: "cmyk" }),
   "halftone-transparent": sceneOf("halftone", {
     size: 12,
@@ -688,7 +688,7 @@ const movedGrids = (type: string): Record<string, SceneRequest> => {
 const NOISES: Record<string, [picture: string, fields: object]> = {
   montecarlo: [FLAT_PICTURE, { strength: 0.5 }],
   scramble: [MASK_PICTURE, { range: 10 }],
-  hnoise: [FLAT_PICTURE, { noiseSize: 3, strength: 1, negative: true }],
+  hnoise: [FLAT_PICTURE, { noiseSize: 3, lineThickness: 1, strength: 1, negative: true }],
 };
 /** What the noise begins with. With the lower ones it had rings in it once. */
 export const SEEDS = [0, 0.0001, 0.001, 0.002, 0.005, 0.01, 0.03, 0.7];
@@ -1883,6 +1883,8 @@ export const CHECK_SCENES: Record<string, SceneRequest> = {
   "hsb_blur of grey and blue": hsbBlur(GREY_AND_BLUE, 20),
   "hsb_blur of nothing around": hsbBlur(TEST_PICTURE, 0),
   "red and cyan": { layers: [{ picture: RED_AND_CYAN }] },
+  "pixels in turn": { layers: [{ picture: PIXELS_IN_TURN }] },
+  "hnoise of pixels in turn": sceneOf("hnoise", { strength: 1 }, PIXELS_IN_TURN),
   ...palettes,
   ...Object.fromEntries(
     [1, 2, 3, 6].map((levels) => [

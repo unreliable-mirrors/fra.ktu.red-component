@@ -22,8 +22,8 @@ export class LightSplitShader extends ShaderLayer {
       name: "light_split_" + getCount(sceneStateId),
       threshold: 0.5,
       power: 2,
-      darken: false,
-      lighten: false,
+      darken: true,
+      lighten: true,
       inverse: false,
     };
   }

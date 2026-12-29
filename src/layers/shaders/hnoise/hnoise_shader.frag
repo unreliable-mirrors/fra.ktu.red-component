@@ -8,30 +8,25 @@ uniform float uLineThickness;
 uniform int uNegative;
 uniform vec4 uDryWet;
 
-vec2 pixelate(vec2 coord, float uNoiseSize, float uLineThickness)
-{
-	return vec2((floor( coord.x / uNoiseSize ) * uNoiseSize) + (uNoiseSize / 2.0), (floor( coord.y / uLineThickness ) * uLineThickness));
-}
-
 void main(){
     vec4 oTex = texture(uTexture, vTextureCoord);
 
     vec2 pixelCoord = pixelAt(vTextureCoord);
     float line = floor(pixelCoord.y / uLineThickness);
     float rowNoiseSize = randomAt(vec2(0.0, line)).z*uNoiseSize;
-    vec2 newCoord = pixelate(pixelCoord, rowNoiseSize, uLineThickness);
-    vec3 random = randomAt(vec2(floor(pixelCoord.x / rowNoiseSize), line));
+    float piece = floor(pixelCoord.x / rowNoiseSize);
+    float middle = (piece + 0.5) * rowNoiseSize;
+    vec3 random = randomAt(vec2(piece, line));
     float factor = random.x;
     float elegible = random.y;
     
     vec4 tex = oTex;
-    if(pixelCoord.x >= newCoord.x - (rowNoiseSize * factor) && pixelCoord.x <= newCoord.x + (rowNoiseSize * factor) && 
-     pixelCoord.y >= newCoord.y-1.0  && pixelCoord.y < newCoord.y + (uLineThickness)
-     && elegible < uStrength){
+    if(abs(pixelCoord.x - middle) <= rowNoiseSize * factor && elegible < uStrength){
+        // The pixel in the middle of the first row, and not between two of them, which would mix their colours.
+        vec4 ntex = texture(uTexture, coordOf(floor(vec2(middle, line * uLineThickness)) + 0.5));
         if(uNegative == 0){
-            tex = texture(uTexture, coordOf(newCoord));
+            tex = ntex;
         }else{
-            vec4 ntex = texture(uTexture, coordOf(newCoord));
             if(oTex.a != 0.0){
                 tex = vec4((1.0 - ownColour(ntex)) * ntex.a, ntex.a);
             }else{

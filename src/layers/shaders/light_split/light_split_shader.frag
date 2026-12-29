@@ -34,15 +34,15 @@ void main(){
     vec3 hsv = rgb2hsv(ownColour(oTex));
     if(hsv.z <= uThreshold && uDarken == 1){
         if(uInverse == 0){
-            hsv.z = pow(max(hsv.z-0.01, 0.0), uPower);
+            hsv.z = pow(hsv.z, uPower);
         }else{
-            hsv.z = pow(hsv.z+0.01, 1.0/uPower);
+            hsv.z = pow(hsv.z, 1.0/uPower);
         }
     }else if(hsv.z >= uThreshold && uLighten == 1){
         if(uInverse == 0){
-            hsv.z = pow(hsv.z+0.01, 1.0/uPower);
+            hsv.z = pow(hsv.z, 1.0/uPower);
         }else{
-            hsv.z = pow(max(hsv.z-0.01, 0.0), uPower);
+            hsv.z = pow(hsv.z, uPower);
         }
     }
     vec3 tex3 = hsv2rgb(hsv);

@@ -133,7 +133,7 @@ describe("reference pictures", () => {
 });
 
 /** What these do with their default values is nothing. */
-const CHANGES_NOTHING = ["adjustment", "light_split", "onion_skin"];
+const CHANGES_NOTHING = ["adjustment", "onion_skin"];
 
 /** How far these move or spread colours, in pixels, so what is transparent can get some of them. */
 const REACH: Record<string, number> = {
@@ -142,7 +142,7 @@ const REACH: Record<string, number> = {
   blur: 8,
   crosses: 10,
   drop_shadow: 18,
-  hnoise: 1,
+  hnoise: 20,
   hsb_blur: 8,
   outer_glow: 21,
   outer_stroke: 3,
@@ -1526,6 +1526,29 @@ describe("brightness_posterize", () => {
       expect([...found].sort((a, b) => a - b)).toEqual([...expected]);
     });
   }
+});
+
+describe("light_split", () => {
+  for (const name of ["light_split", "light_split-inverse"]) {
+    test(`black stays black, and white stays white: ${name}`, () => {
+      const { width, pixels } = draw(name);
+      const at = (x: number) => [...pixels.slice((20 * width + x) * 4, (20 * width + x) * 4 + 4)];
+      expect(at(0)).toEqual([0, 0, 0, 255]);
+      expect(at(width - 1)).toEqual([255, 255, 255, 255]);
+    });
+  }
+});
+
+describe("hnoise", () => {
+  test("moves whole pixels, and mixes none", () => {
+    const coloursOf = (name: string) => {
+      const { pixels } = draw(name);
+      return new Set(Array.from({ length: pixels.length / 4 }, (_, i) => pixels.slice(i * 4, i * 4 + 4).join()));
+    };
+    const own = coloursOf("pixels in turn");
+    expect([...coloursOf("hnoise of pixels in turn")].filter((colour) => !own.has(colour))).toEqual([]);
+    expect(differing(draw("pixels in turn"), draw("hnoise of pixels in turn"), 0)).toBeGreaterThan(5000);
+  });
 });
 
 describe("rgblend", () => {
