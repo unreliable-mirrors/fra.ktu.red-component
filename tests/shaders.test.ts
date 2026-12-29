@@ -23,6 +23,7 @@ import {
   BLUR_RADII,
   CHECK_SCENES,
   DIVIDED_BY,
+  DRIP_ANGLES,
   FLAT_LAYERS,
   GRIDS,
   HALO_ARMS,
@@ -226,8 +227,8 @@ describe("every shader", () => {
       expect(differing(halfway, draw(`${type} half on`), ROUNDING)).toBe(0);
     });
 
-    // It takes every pixel from elsewhere: see kaleidoscope below.
-    if (type !== "kaleidoscope") {
+    // One takes every pixel from elsewhere, and the other runs down all of the picture: see kaleidoscope and drip below.
+    if (type !== "kaleidoscope" && type !== "drip") {
       test(`${type} keeps transparent transparent`, () => {
         const places = transparentPixels(original, REACH[type] ?? 0);
         expect(places.length).toBeGreaterThan(1000);
@@ -1462,6 +1463,131 @@ describe("outer_glow", () => {
       differing({ ...picture, pixels: onBlack }, screen, COLOUR_TOLERANCE),
     ).toBeLessThanOrEqual(PIXEL_TOLERANCE);
     addsNoLight("outer_glow-full");
+  });
+});
+
+describe("drip", () => {
+  /** Of the layer without its drips: left, top, right and bottom. */
+  const LAYER = [75, 50, 225, 150] as const;
+
+  const isCurtain = (name: string, [left, top, right, bottom]: readonly number[]) => {
+    const picture = draw(name);
+    let wrong = 0;
+    for (let y = 0; y < picture.height; y++) {
+      for (let x = 0; x < picture.width; x++) {
+        const within = x >= left! && x < right! && y >= top! && y < bottom!;
+        wrong += Number(alphaAt(picture, x, y) > ROUNDING !== within);
+      }
+    }
+    expect(wrong).toBe(0);
+  };
+
+  /** How far each column of pixels below the layer runs down. */
+  const lengthsOf = (name: string): number[] => {
+    const picture = draw(name);
+    return Array.from({ length: LAYER[2] - LAYER[0] }, (_, i) => {
+      let y = LAYER[3];
+      while (y < picture.height && alphaAt(picture, LAYER[0] + i, y) > ROUNDING) y++;
+      return y - LAYER[3];
+    });
+  };
+
+  for (const [angle, more] of Object.entries(DRIP_ANGLES)) {
+    test(`runs past the edge of its layer to one side only: ${angle}`, () => {
+      isCurtain(
+        `drip, a curtain at ${angle}`,
+        LAYER.map((side, i) => (i < 2 ? side - more[i]! : side + more[i]!)),
+      );
+    });
+  }
+
+  test("runs down from a small layer when it is on the scene", () => {
+    isCurtain("drip, a curtain, on the scene", [75, 50, 225, 180]);
+  });
+
+  test("without unevenness it has no gaps, however wide its columns are", () => {
+    isCurtain("drip, a curtain of threads", [75, 50, 225, 180]);
+    isCurtain("drip, a long curtain of narrow columns", [75, 50, 225, 200]);
+  });
+
+  test("runs into the scene from beyond it", () => {
+    // The layer ends 10 pixels above the scene.
+    isCurtain("drip, a curtain from beyond the scene", [75, 0, 225, 20]);
+  });
+
+  test("is as transparent as what melts, and fades", () => {
+    const whole = draw("drip, a curtain at 90");
+    const half = draw("drip, a curtain, half transparent");
+    let before = 255;
+    for (let y = 100; y < 180; y++) {
+      const alpha = alphaAt(whole, 150, y);
+      expect(alpha).toBeLessThanOrEqual(before);
+      expect(Math.abs(alphaAt(half, 150, y) - alpha / 2)).toBeLessThanOrEqual(ROUNDING);
+      before = alpha;
+    }
+    expect(before).toBeLessThan(150);
+    addsNoLight("drip, a curtain, half transparent");
+  });
+
+  test("its drips are uneven, and none is longer than the length", () => {
+    const lengths = lengthsOf("drip, ragged");
+    expect(Math.max(...lengths)).toBeLessThanOrEqual(46);
+    expect(Math.max(...lengths)).toBeGreaterThan(25);
+    expect(new Set(lengths).size).toBeGreaterThan(10);
+  });
+
+  for (const how of ["under a shader on the scene", "a while later", "its length from a modulator"]) {
+    test(`looks the same ${how}`, () => {
+      expect(differing(draw("drip, ragged"), draw(`drip, ragged, ${how}`), ROUNDING)).toBe(0);
+    });
+  }
+
+  test("moves with its layer", () => {
+    const [still, moved] = [draw("drip, ragged"), draw("drip, ragged, moved")];
+    let count = 0;
+    for (let y = 40; y < 200; y++) {
+      for (let x = 60; x < 240; x++) {
+        const difference = alphaAt(still, x, y) - alphaAt(moved, x + 20, y - 30);
+        count += Number(Math.abs(difference) > ROUNDING);
+      }
+    }
+    expect(count).toBe(0);
+  });
+
+  test("has other drips when it is refreshed", () => {
+    expect(differing(draw("drip, ragged"), draw("drip, ragged, refreshed"), ROUNDING)).toBeGreaterThan(300);
+  });
+
+  test("columns of 0 count as 1, and below 0 they are as wide as above it", () => {
+    expect(differing(draw("drip with columns of 0"), draw("drip with columns of 1"), 0)).toBe(0);
+    expect(differing(draw("drip with columns of -14"), draw("drip, ragged"), 0)).toBe(0);
+  });
+
+  for (const name of [
+    "without a length",
+    "with a length below 0",
+    "of nothing bright enough",
+    "of nothing dark enough",
+  ]) {
+    test(`gives the original back ${name}`, () => {
+      expect(differing(original, draw(`drip ${name}`), 0)).toBe(0);
+    });
+  }
+
+  test("what is transparent doesn't melt, and stays so with nothing above it", () => {
+    for (const name of ["drip", "drip-dark", "drip-threads"]) {
+      const { width, height, pixels } = draw(name);
+      for (let x = 0; x < width; x++) {
+        // As a drip has a shape, it can be a little beside what melts.
+        const isEmpty = (y: number) =>
+          Array.from({ length: 41 }, (_, i) => Math.min(Math.max(x - 20 + i, 0), width - 1)).every(
+            (near) => alphaAt(original, near, y) === 0,
+          );
+        for (let y = 0; y < height && isEmpty(y); y++) {
+          expect(pixels[(y * width + x) * 4 + 3]).toBe(0);
+        }
+      }
+    }
   });
 });
 

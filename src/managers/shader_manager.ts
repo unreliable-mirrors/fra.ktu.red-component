@@ -160,6 +160,10 @@ import {
   OuterGlowShader,
   type OuterGlowShaderState,
 } from "../layers/shaders/outer_glow/outer_glow_shader.js";
+import {
+  DripShader,
+  type DripShaderState,
+} from "../layers/shaders/drip/drip_shader.js";
 
 export const subscribeToShaderUpdates = (sceneStateId: string) => {
   DataStore.getInstance().setStore(
@@ -472,6 +476,13 @@ export const subscribeToShaderUpdates = (sceneStateId: string) => {
               shaderInstance = new OuterGlowShader(
                 sceneStateId,
                 shader as OuterGlowShaderState,
+                sceneStateId + ".shaders",
+              );
+              break;
+            case "drip":
+              shaderInstance = new DripShader(
+                sceneStateId,
+                shader as DripShaderState,
                 sceneStateId + ".shaders",
               );
               break;

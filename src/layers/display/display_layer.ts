@@ -126,6 +126,10 @@ import {
   type OuterGlowShaderState,
 } from "../shaders/outer_glow/outer_glow_shader.js";
 import {
+  DripShader,
+  type DripShaderState,
+} from "../shaders/drip/drip_shader.js";
+import {
   StrobeShader,
   type StrobeShaderState,
 } from "../shaders/strobe/strobe_shader.js";
@@ -490,6 +494,13 @@ export abstract class DisplayLayer extends BaseLayer {
             layer = new OuterGlowShader(
               this.sceneStateId,
               shader as OuterGlowShaderState,
+              this.sceneStateId + ".layers.!" + this._state.id + ".shaders",
+            );
+            break;
+          case "drip":
+            layer = new DripShader(
+              this.sceneStateId,
+              shader as DripShaderState,
               this.sceneStateId + ".layers.!" + this._state.id + ".shaders",
             );
             break;

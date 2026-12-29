@@ -39,7 +39,8 @@ export type ShaderType =
   | "rgblend"
   | "dual_recolour"
   | "kaleidoscope"
-  | "outer_glow";
+  | "outer_glow"
+  | "drip";
 export type ModulatorType = "lfo" | "random" | "ring" | "compressor";
 
 export const AVAILABLE_LAYERS: LayerType[] = ["background", "video", "camera"];
@@ -84,6 +85,7 @@ export const AVAILABLE_SHADERS: ShaderType[] = [
   "dual_recolour",
   "kaleidoscope",
   "outer_glow",
+  "drip",
 ];
 export const AVAILABLE_MODULATORS: ModulatorType[] = [
   "lfo",
@@ -108,7 +110,7 @@ export const CATEGORIZED_SHADERS: Record<string, ShaderType[]> = {
     "bichromatic_split",
     "rgblend",
   ],
-  distortion: ["montecarlo", "pixelate", "scramble", "blur", "hsb_blur", "antialias", "kaleidoscope"],
+  distortion: ["montecarlo", "pixelate", "scramble", "blur", "hsb_blur", "antialias", "kaleidoscope", "drip"],
   stylize: [
     "anaglyph",
     "crosses",

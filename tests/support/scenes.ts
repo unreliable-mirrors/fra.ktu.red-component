@@ -455,6 +455,18 @@ export const REFERENCE_SCENES: Record<string, SceneRequest> = {
     strength: 3,
     color: "#0fd6ff",
   }),
+  "drip-dark": sceneOf("drip", { meltDark: true, threshold: 0.3, length: 60, columnWidth: 8 }),
+  "drip-threads": sceneOf("drip", { columnWidth: 1, length: 60 }),
+  "drip-slanted": {
+    layers: [
+      {
+        picture: TEST_PICTURE,
+        scale: 0.6,
+        panX: 0.4,
+        shaders: [{ type: "drip", angle: 30, length: 100, columnWidth: 20, unevenness: 0.5 }],
+      },
+    ],
+  },
 };
 
 /** Settings that make a shader treat colours in another way than its default values do. */
@@ -521,6 +533,7 @@ export const OTHER_VALUES: Record<string, [type: string, fields: object]> = {
     { mode: "transparent", strength: 0.5, softness: 0.5 },
   ],
   "moire, displace": ["moire", { mode: "displace" }],
+  "drip, the dark parts": ["drip", { meltDark: true, length: 40 }],
   "kaleidoscope, turned": ["kaleidoscope", { segments: 3, angle: 77, zoom: 1.7 }],
   "strobe, pink": ["strobe", { color: "#ff0fc3" }],
   "strobe, negative": ["strobe", { mode: "negative" }],
@@ -621,6 +634,7 @@ export const KEEP_ONE_COLOUR: Record<string, object> = {
 export const GRIDS: Record<string, object> = {
   bayer_dithering: { pixelSize: 10 },
   crosses: { gridSize: 10, crossSize: 8, lineThickness: 2 },
+  drip: { length: 15, columnWidth: 8, angle: 70 },
   halftone: {},
   hlines: { distance: 10, thickness: 3 },
   hnoise: { noiseSize: 20, lineThickness: 5, strength: 0.5 },
@@ -1751,7 +1765,69 @@ const divided = Object.fromEntries(
   }),
 );
 
+/** On a layer of 150 x 100 pixels in the middle, which melts as a whole. */
+const drip = (
+  fields: object,
+  { modulators, seed, shaders, moments, ...layer }: any = {},
+): SceneRequest => ({
+  layers: [
+    { picture: FLAT_PICTURE, scale: 0.5, ...layer, shaders: [{ type: "drip", ...fields }] },
+  ],
+  modulators,
+  seed,
+  shaders,
+  moments,
+});
+const CURTAIN = { unevenness: 0, length: 30 };
+/** Where the drips run to, and how far the layer goes with them on the left, at the top, on the right and at the bottom. */
+export const DRIP_ANGLES: Record<number, [number, number, number, number]> = {
+  0: [0, 0, 30, 0],
+  90: [0, 0, 0, 30],
+  180: [30, 0, 0, 0],
+  [-90]: [0, 30, 0, 0],
+  450: [0, 0, 0, 30],
+};
+const drips: Record<string, SceneRequest> = {
+  ...Object.fromEntries(
+    Object.keys(DRIP_ANGLES).map((angle) => [
+      `drip, a curtain at ${angle}`,
+      drip({ ...CURTAIN, angle: Number(angle) }),
+    ]),
+  ),
+  "drip, a curtain of threads": drip({ ...CURTAIN, columnWidth: 1 }),
+  "drip, a long curtain of narrow columns": drip({ unevenness: 0, length: 50, columnWidth: 5 }),
+  "drip, a curtain, half transparent": drip(CURTAIN, { picture: HALF_TRANSPARENT_PICTURE }),
+  "drip, a curtain from beyond the scene": drip(CURTAIN, { panY: -60 / 200 }),
+  "drip, ragged": drip({ length: 45 }),
+  "drip, a curtain, on the scene": {
+    layers: [{ picture: FLAT_PICTURE, scale: 0.5 }],
+    shaders: [{ type: "drip", ...CURTAIN }],
+  },
+  "drip, ragged, under a shader on the scene": drip(
+    { length: 45 },
+    { shaders: [{ type: "adjustment" }] },
+  ),
+  "drip, ragged, a while later": drip(
+    { length: 45 },
+    { moments: [{ time: 1 }, { time: 7 }, { time: 40 }] },
+  ),
+  "drip, ragged, moved": drip({ length: 45 }, { panX: 0.5 + 20 / 300, panY: 0.5 - 30 / 200 }),
+  "drip, ragged, refreshed": drip({ length: 45 }, { seed: 0.7 }),
+  "drip, ragged, its length from a modulator": drip(
+    { length: 1, signaledFields: { length: "modulator.ring_1" } },
+    { modulators: [{ type: "ring", name: "ring_1", valueA: 45 }] },
+  ),
+  "drip with columns of -14": drip({ length: 45, columnWidth: -14 }),
+  "drip with columns of 0": drip({ length: 45, columnWidth: 0 }),
+  "drip with columns of 1": drip({ length: 45, columnWidth: 1 }),
+  "drip without a length": sceneOf("drip", { length: 0 }),
+  "drip with a length below 0": sceneOf("drip", { length: -50 }),
+  "drip of nothing bright enough": sceneOf("drip", { threshold: 1 }),
+  "drip of nothing dark enough": sceneOf("drip", { threshold: 0, meltDark: true }),
+};
+
 export const CHECK_SCENES: Record<string, SceneRequest> = {
+  ...drips,
   ...divided,
   ...splits,
   ...Object.fromEntries(
