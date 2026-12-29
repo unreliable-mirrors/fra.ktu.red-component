@@ -42,6 +42,7 @@ const FIRST_FIELDS: Record<string, string> = {
   dual_recolour: `${SHADER} fromColor1 toColor1 threshold1 fromColor2 toColor2 threshold2 softness onlyHue onlySaturation onlyLightness`,
   outer_glow: `${SHADER} size strength color`,
   drip: `${SHADER} threshold length columnWidth unevenness angle meltDark`,
+  vhs: `${SHADER} colourBleed wobble trackingSize trackingSpeed noise softness`,
   hlines: `${SHADER} distance thickness`,
   hnoise: `${SHADER} noiseSize lineThickness strength negative`,
   hsb_blur: `${SHADER} hueRadius saturationRadius lightnessRadius ignoreAlpha`,

@@ -40,6 +40,8 @@ const TWO_REDS = asAddress(paintTwoColours([230, 20, 50], [230, 50, 20]));
 const RED_AND_CYAN = asAddress(paintTwoColours([255, 0, 0], [0, 255, 255]));
 const RED_AND_BLUE = asAddress(paintTwoColours([255, 0, 0], [0, 0, 255]));
 const BLUE_AND_RED = asAddress(paintTwoColours([0, 0, 255], [255, 0, 0]));
+/** They stay within what can be shown when their colours move. */
+const DULL_COLOURS = asAddress(paintTwoColours([150, 110, 110], [100, 115, 150]));
 const DISC = asAddress(paintDisc());
 const PIXELS_IN_TURN = asAddress(paintFineTexture(false));
 const PLACES = asAddress(paintPlaces());
@@ -290,6 +292,9 @@ const withOtherAnchors = ({ layers, moments, ...rest }: SceneRequest): SceneRequ
   })),
 });
 
+/** A VHS without any of its parts. */
+const NEW_TAPE = { colourBleed: 0, wobble: 0, trackingSize: 0, noise: 0, softness: 0 };
+
 /** Each of these has a picture in `pictures/`. */
 export const REFERENCE_SCENES: Record<string, SceneRequest> = {
   original: { layers: [{ picture: TEST_PICTURE }] },
@@ -450,6 +455,19 @@ export const REFERENCE_SCENES: Record<string, SceneRequest> = {
   "hsb_blur-colour": sceneOf("hsb_blur", { hueRadius: 20, saturationRadius: 20, lightnessRadius: 0 }),
   "outer_stroke-thick": outerStroke({ thickness: 14, color: "#0fd6ff" }),
   "outer_stroke-soft": outerStroke({ thickness: 24, softness: 0.7, color: "#ff0fc3" }),
+  "vhs-worn": {
+    layers: [
+      {
+        picture: TEST_PICTURE,
+        scale: 0.7,
+        shaders: [
+          { type: "vhs", colourBleed: 1.5, wobble: 1.5, noise: 1, softness: 1, trackingSize: 0.5 },
+        ],
+      },
+    ],
+    time: 0.7,
+  },
+  "vhs-bleed": sceneOf("vhs", { ...NEW_TAPE, colourBleed: 3 }),
   "outer_glow-full": sceneOf("outer_glow", {
     size: 8,
     strength: 3,
@@ -535,6 +553,7 @@ export const OTHER_VALUES: Record<string, [type: string, fields: object]> = {
   "moire, displace": ["moire", { mode: "displace" }],
   "drip, the dark parts": ["drip", { meltDark: true, length: 40 }],
   "kaleidoscope, turned": ["kaleidoscope", { segments: 3, angle: 77, zoom: 1.7 }],
+  "vhs, strong": ["vhs", { colourBleed: 2, wobble: 1, noise: 1, softness: 1, trackingSize: 0.5 }],
   "strobe, pink": ["strobe", { color: "#ff0fc3" }],
   "strobe, negative": ["strobe", { mode: "negative" }],
   "strobe, transparent": ["strobe", { mode: "transparent" }],
@@ -643,6 +662,7 @@ export const GRIDS: Record<string, object> = {
   pixelate: { pixelSize: 10 },
   primary_dithering: { pixelSize: 10 },
   scramble: {},
+  vhs: { ...NEW_TAPE, noise: 1 },
   vlines: { distance: 10, thickness: 3 },
 };
 
@@ -1826,8 +1846,90 @@ const drips: Record<string, SceneRequest> = {
   "drip of nothing dark enough": sceneOf("drip", { threshold: 0, meltDark: true }),
 };
 
+/** On a layer of 150 x 100 pixels in the middle. */
+const vhs = (
+  fields: object,
+  { modulators, shaders, moments, time, before = [], ...layer }: any = {},
+): SceneRequest => ({
+  layers: [
+    {
+      picture: FLAT_PICTURE,
+      scale: 0.5,
+      ...layer,
+      shaders: [...before, { type: "vhs", ...NEW_TAPE, ...fields }],
+    },
+  ],
+  modulators,
+  shaders,
+  moments,
+  time,
+});
+export const VHS_PARTS: Record<string, object> = {
+  colourBleed: { colourBleed: 1 },
+  wobble: { wobble: 1 },
+  tracking: { trackingSize: 0.3 },
+  noise: { noise: 1 },
+  softness: { softness: 1 },
+};
+const WORN = { colourBleed: 3, wobble: 2, trackingSize: 0.4, noise: 1, softness: 1 };
+/** Of the whole scene, so that every row that isn't as before is in the band. */
+const band = (trackingSpeed: number, time: number): SceneRequest =>
+  vhs({ trackingSize: 0.2, trackingSpeed }, { scale: 1, time });
+const vhsScenes: Record<string, SceneRequest> = {
+  "vhs, all at 0": sceneOf("vhs", NEW_TAPE),
+  "vhs, all below 0": sceneOf("vhs", {
+    colourBleed: -1,
+    wobble: -1,
+    trackingSize: -1,
+    trackingSpeed: -1,
+    noise: -1,
+    softness: -1,
+  }),
+  ...Object.fromEntries(
+    Object.entries(VHS_PARTS).map(([name, fields]) => [
+      `vhs, only ${name}`,
+      sceneOf("vhs", { ...NEW_TAPE, ...fields }),
+    ]),
+  ),
+  "vhs, greys that bleed": sceneOf("vhs", { ...NEW_TAPE, colourBleed: 2 }, MASK_PICTURE),
+  "dull colours": { layers: [{ picture: DULL_COLOURS }] },
+  "vhs, dull colours that bleed": sceneOf("vhs", { ...NEW_TAPE, colourBleed: 2 }, DULL_COLOURS),
+  "vhs, a layer that bleeds": vhs({ colourBleed: 2 }),
+  "vhs, a layer that bleeds, on the scene": onScene(vhs({ colourBleed: 2 })),
+  "vhs, a layer that bleeds, half transparent": vhs(
+    { colourBleed: 2 },
+    { picture: HALF_TRANSPARENT_PICTURE },
+  ),
+  "vhs, a layer that bleeds, from a modulator": vhs(
+    { signaledFields: { colourBleed: "modulator.ring_1" } },
+    { modulators: [{ type: "ring", name: "ring_1", valueA: 2 }] },
+  ),
+  "vhs, a layer that wobbles": vhs({ wobble: 4 }, { time: 3.3 }),
+  "vhs, a layer that wobbles, under a shader on the scene": vhs(
+    { wobble: 4 },
+    { time: 3.3, shaders: [{ type: "adjustment" }] },
+  ),
+  "vhs, the whole scene, without noise": vhs(
+    { colourBleed: 4, wobble: 4, softness: 4 },
+    { scale: 1, time: 0.5 },
+  ),
+  "vhs, worn": vhs(WORN),
+  "vhs, worn, moved": vhs(WORN, { panX: 0.5 + 21 / 300, panY: 0.5 - 30 / 200 }),
+  "vhs, worn, later": vhs(WORN, { time: 0.5 }),
+  "vhs, worn, a little later still": vhs(WORN, { time: 0.52 }),
+  "vhs, worn, in the next picture": vhs(WORN, { time: 0.534 }),
+  "vhs, worn, later, after other times": vhs(WORN, {
+    moments: [{ time: 3 }, { time: 200 }, { time: 15.4 }],
+  }),
+  "vhs, the band at the start": band(0.5, 0),
+  "vhs, the band half a second later": band(0.5, 0.5),
+  "vhs, the band half a second later, upwards": band(-0.5, 0.5),
+  "vhs, the band stands still": band(0, 7.3),
+};
+
 export const CHECK_SCENES: Record<string, SceneRequest> = {
   ...drips,
+  ...vhsScenes,
   ...divided,
   ...splits,
   ...Object.fromEntries(

@@ -50,6 +50,7 @@ import {
   STROBE_TIMES,
   STROKES,
   strobeName,
+  VHS_PARTS,
 } from "./support/scenes.ts";
 
 const PICTURES = resolve(import.meta.dir, "pictures");
@@ -227,8 +228,9 @@ describe("every shader", () => {
       expect(differing(halfway, draw(`${type} half on`), ROUNDING)).toBe(0);
     });
 
-    // One takes every pixel from elsewhere, and the other runs down all of the picture: see kaleidoscope and drip below.
-    if (type !== "kaleidoscope" && type !== "drip") {
+    // One takes every pixel from elsewhere, one runs down all of the picture, and one moves lines far to the side: see
+    // kaleidoscope, drip and vhs below.
+    if (!["kaleidoscope", "drip", "vhs"].includes(type)) {
       test(`${type} keeps transparent transparent`, () => {
         const places = transparentPixels(original, REACH[type] ?? 0);
         expect(places.length).toBeGreaterThan(1000);
@@ -1588,6 +1590,162 @@ describe("drip", () => {
         }
       }
     }
+  });
+});
+
+describe("vhs", () => {
+  /** Of the layer: left, top, right and bottom. */
+  const [LEFT, TOP, RIGHT, BOTTOM] = [75, 50, 225, 150];
+  const lightAt = ({ pixels }: Picture, i: number): number =>
+    0.299 * pixels[i * 4]! + 0.587 * pixels[i * 4 + 1]! + 0.114 * pixels[i * 4 + 2]!;
+
+  test("gives the original back when all of its parts are at 0, or below", () => {
+    expect(differing(original, draw("vhs, all at 0"), 0)).toBe(0);
+    expect(differing(original, draw("vhs, all below 0"), 0)).toBe(0);
+  });
+
+  for (const part in VHS_PARTS) {
+    test(`each part works without the others: ${part}`, () => {
+      expect(differing(original, draw(`vhs, only ${part}`), ROUNDING)).toBeGreaterThan(1000);
+      addsNoLight(`vhs, only ${part}`);
+    });
+  }
+
+  test("only colours bleed: greys stay as they are", () => {
+    expect(differing(draw("mask picture"), draw("vhs, greys that bleed"), ROUNDING)).toBe(0);
+  });
+
+  test("colours bleed to the right, and the brightness stays sharp", () => {
+    const [before, after] = [draw("dull colours"), draw("vhs, dull colours that bleed")];
+    let wrong = 0;
+    for (let i = 0; i < before.width * before.height; i++) {
+      wrong += Number(Math.abs(lightAt(before, i) - lightAt(after, i)) > ROUNDING);
+    }
+    expect(wrong).toBe(0);
+    // The border is at 150. Most of the smear is to its right.
+    const redAt = (x: number) => after.pixels[(100 * after.width + x) * 4]!;
+    expect(Math.abs(redAt(140) - 150)).toBeLessThanOrEqual(ROUNDING);
+    expect(redAt(155) - 100).toBeGreaterThan(15);
+    expect(Math.abs(redAt(185) - 100)).toBeLessThanOrEqual(ROUNDING);
+  });
+
+  test("what bleeds goes past the right edge of its layer, and fades out", () => {
+    const picture = draw("vhs, a layer that bleeds");
+    let before = 255;
+    for (let x = RIGHT; x < RIGHT + 40; x++) {
+      const alpha = alphaAt(picture, x, 100);
+      expect(alpha).toBeLessThanOrEqual(before);
+      before = alpha;
+    }
+    expect(alphaAt(picture, RIGHT + 2, 100)).toBeGreaterThan(60);
+    expect(before).toBe(0);
+    expect(alphaAt(picture, 200, TOP - 1)).toBe(0);
+    expect(alphaAt(picture, 200, BOTTOM)).toBe(0);
+    addsNoLight("vhs, a layer that bleeds");
+  });
+
+  for (const how of ["on the scene", "from a modulator"]) {
+    test(`bleeds as far ${how}`, () => {
+      const count = differing(
+        draw("vhs, a layer that bleeds"),
+        draw(`vhs, a layer that bleeds, ${how}`),
+        // The smear is made of pairs of pixels, counted from the scene or from the layer.
+        3 * ROUNDING,
+      );
+      expect(count).toBe(0);
+    });
+  }
+
+  test("what is half transparent bleeds half as much", () => {
+    const whole = draw("vhs, a layer that bleeds");
+    const half = {
+      ...whole,
+      pixels: whole.pixels.map((value) => Math.round((value * 128) / 255)),
+    };
+    expect(
+      differing(half, draw("vhs, a layer that bleeds, half transparent"), 2 * ROUNDING),
+    ).toBe(0);
+  });
+
+  test("lines move sideways as a whole, past both edges of the layer", () => {
+    const picture = draw("vhs, a layer that wobbles");
+    const starts: number[] = [];
+    for (let y = TOP; y < BOTTOM; y++) {
+      let sum = 0;
+      let start = -1;
+      for (let x = 0; x < picture.width; x++) {
+        const alpha = alphaAt(picture, x, y);
+        sum += alpha;
+        if (alpha > 127 && start < 0) start = x;
+      }
+      expect(Math.abs(sum / 255 - (RIGHT - LEFT))).toBeLessThan(0.1);
+      starts.push(start);
+    }
+    expect(Math.min(...starts)).toBeLessThan(LEFT - 3);
+    expect(Math.max(...starts)).toBeGreaterThan(LEFT + 3);
+    expect(
+      differing(
+        picture,
+        draw("vhs, a layer that wobbles, under a shader on the scene"),
+        ROUNDING,
+      ),
+    ).toBe(0);
+  });
+
+  test("what fills the scene goes on beyond its sides", () => {
+    const flat = draw("one colour everywhere");
+    expect(differing(flat, draw("vhs, the whole scene, without noise"), ROUNDING)).toBe(0);
+  });
+
+  test("moves with its layer", () => {
+    const [still, moved] = [draw("vhs, worn"), draw("vhs, worn, moved")];
+    let count = 0;
+    for (let y = 40; y < 160; y++) {
+      for (let x = 10; x < 275; x++) {
+        const difference = [0, 1, 2, 3].map(
+          (channel) =>
+            still.pixels[(y * still.width + x) * 4 + channel]! -
+            moved.pixels[((y - 30) * still.width + x + 21) * 4 + channel]!,
+        );
+        count += Number(difference.some((one) => Math.abs(one) > ROUNDING));
+      }
+    }
+    expect(count).toBeLessThanOrEqual(PIXEL_TOLERANCE);
+  });
+
+  test("depends on nothing but the time of the scene, in pictures of 1/30 second", () => {
+    const later = draw("vhs, worn, later");
+    expect(differing(later, draw("vhs, worn, a little later still"), 0)).toBe(0);
+    expect(differing(later, draw("vhs, worn, later, after other times"), 0)).toBe(0);
+    expect(differing(later, draw("vhs, worn, in the next picture"), ROUNDING)).toBeGreaterThan(1000);
+  });
+
+  /** The first and the last row that isn't as it was. */
+  const bandOf = (name: string): [first: number, last: number] => {
+    const { width } = original;
+    const rows = [...differences(draw("one colour everywhere"), draw(name))].flatMap((difference, i) =>
+      difference > ROUNDING ? [Math.floor(i / width)] : [],
+    );
+    return [rows[0]!, rows.at(-1)!];
+  };
+
+  test("the band rolls down, or up, or stands still", () => {
+    const start = bandOf("vhs, the band at the start");
+    // Its place goes from -40, where it isn't seen, to 200: 0.65 of that, and a quarter more or less.
+    const places = {
+      "at the start": 116,
+      "half a second later": 176,
+      "half a second later, upwards": 56,
+      "stands still": 116,
+    };
+    for (const [name, top] of Object.entries(places)) {
+      const [first, last] = bandOf(`vhs, the band ${name}`);
+      expect(first).toBeGreaterThanOrEqual(top);
+      expect(first).toBeLessThan(top + 15);
+      expect(last).toBeLessThan(top + 40);
+      expect(last).toBeGreaterThan(Math.min(top + 30, 197));
+    }
+    expect(start[0]).toBeGreaterThan(100);
   });
 });
 

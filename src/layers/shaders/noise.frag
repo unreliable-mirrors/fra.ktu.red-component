@@ -8,14 +8,9 @@ uniform float uTime;
 
 out vec4 finalColor;
 
-/**
- * Three random numbers from 0 up to 1, but never 1, for each place (a pixel, or a cell) and each `uTime`. Neither places
- * nor times that are close together get numbers that are alike. This is PCG3D, from Jarzynski and Olano, "Hash Functions
- * for GPU Rendering" (2020).
- */
-vec3 randomAt(vec2 place)
+/** For three whole numbers. */
+vec3 randomOf(uvec3 v)
 {
-    uvec3 v = uvec3(ivec2(floor(place)), floatBitsToUint(uTime));
     v = v * 1664525u + 1013904223u;
     v.x += v.y * v.z;
     v.y += v.z * v.x;
@@ -25,5 +20,21 @@ vec3 randomAt(vec2 place)
     v.y += v.z * v.x;
     v.z += v.x * v.y;
     return vec3(v >> 8u) / 16777216.0;
+}
+
+/**
+ * Three random numbers from 0 up to 1, but never 1, for each place (a pixel, or a cell) and each `uTime`. Neither places
+ * nor times that are close together get numbers that are alike. This is PCG3D, from Jarzynski and Olano, "Hash Functions
+ * for GPU Rendering" (2020).
+ */
+vec3 randomAt(vec2 place)
+{
+    return randomOf(uvec3(ivec2(floor(place)), floatBitsToUint(uTime)));
+}
+
+/** The same for noise that moves: others in each `moment`, a whole number that comes from the scene's time. */
+vec3 randomAt(vec2 place, int moment)
+{
+    return randomOf(uvec3(ivec2(floor(place)), floatBitsToUint(uTime) + uint(moment) * 2654435769u));
 }
 

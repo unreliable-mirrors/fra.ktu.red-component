@@ -40,7 +40,8 @@ export type ShaderType =
   | "dual_recolour"
   | "kaleidoscope"
   | "outer_glow"
-  | "drip";
+  | "drip"
+  | "vhs";
 export type ModulatorType = "lfo" | "random" | "ring" | "compressor";
 
 export const AVAILABLE_LAYERS: LayerType[] = ["background", "video", "camera"];
@@ -86,6 +87,7 @@ export const AVAILABLE_SHADERS: ShaderType[] = [
   "kaleidoscope",
   "outer_glow",
   "drip",
+  "vhs",
 ];
 export const AVAILABLE_MODULATORS: ModulatorType[] = [
   "lfo",
@@ -127,6 +129,7 @@ export const CATEGORIZED_SHADERS: Record<string, ShaderType[]> = {
     "moire",
     "onion_skin",
     "strobe",
+    "vhs",
   ],
   keying: ["chroma", "luma_key", "movement_extraction", "mask_to", "mask_from"],
 };

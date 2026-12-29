@@ -137,6 +137,10 @@ import {
   type MovementExtractionShaderState,
 } from "../layers/shaders/movement_extraction/movement_extraction_shader.js";
 import {
+  VhsShader,
+  type VhsShaderState,
+} from "../layers/shaders/vhs/vhs_shader.js";
+import {
   OnionSkinShader,
   type OnionSkinShaderState,
 } from "../layers/shaders/onion_skin/onion_skin_shader.js";
@@ -483,6 +487,13 @@ export const subscribeToShaderUpdates = (sceneStateId: string) => {
               shaderInstance = new DripShader(
                 sceneStateId,
                 shader as DripShaderState,
+                sceneStateId + ".shaders",
+              );
+              break;
+            case "vhs":
+              shaderInstance = new VhsShader(
+                sceneStateId,
+                shader as VhsShaderState,
                 sceneStateId + ".shaders",
               );
               break;
