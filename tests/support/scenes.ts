@@ -381,6 +381,11 @@ export const REFERENCE_SCENES: Record<string, SceneRequest> = {
     greenDryWet: 0.5,
     blueDryWet: 0.5,
   }),
+  "blur-large": {
+    layers: [{ picture: TEST_PICTURE, scale: 0.5 }],
+    shaders: [{ type: "blur", radius: 40 }],
+  },
+  "blur-shape": sceneOf("blur", { radius: 20, ignoreAlpha: true }),
   "outer_glow-full": sceneOf("outer_glow", {
     size: 8,
     strength: 3,
@@ -538,7 +543,6 @@ const small = (type: string, fields: object): SceneRequest => ({
 /** What these make of one colour is that same colour, also at the edges, whatever they read around a pixel. */
 export const KEEP_ONE_COLOUR: Record<string, object> = {
   antialias: {},
-  blur: { radius: 10 },
   crosses: { gridSize: 37, crossSize: 40, lineThickness: 80 },
   hnoise: { noiseSize: 40, lineThickness: 4, strength: 1 },
   hsb_blur: { hueRadius: 10, saturationRadius: 10, lightnessRadius: 10 },
@@ -1181,6 +1185,12 @@ const outerGlow = (fields: object, picture = FLAT_PICTURE): SceneRequest => ({
   ],
 });
 
+/** Up to 2 it is worked out in one go, and the others in ever smaller pictures. */
+export const BLUR_RADII = [1, 2, 3, 6, 12, 25, 40];
+const blur = (fields: object, picture = FLAT_PICTURE): SceneRequest => ({
+  layers: [{ picture, scale: 0.5, shaders: [{ type: "blur", ...fields }] }],
+});
+
 /** The upper one covers the middle of the lower one. */
 const twoLayers = (
   lower: Partial<LayerRequest> = {},
@@ -1784,6 +1794,26 @@ export const CHECK_SCENES: Record<string, SceneRequest> = {
       { type: "outer_stroke", thickness: 12 },
     ],
   },
+  ...Object.fromEntries(
+    BLUR_RADII.flatMap((radius) => [
+      [`blur of radius ${radius}`, blur({ radius })],
+      [
+        `blur of radius ${radius}, on the scene`,
+        {
+          layers: [{ picture: FLAT_PICTURE, scale: 0.5 }],
+          shaders: [{ type: "blur", radius }],
+        },
+      ],
+      [
+        `blur of radius ${radius} of one colour everywhere`,
+        { layers: [{ picture: FLAT_PICTURE, shaders: [{ type: "blur", radius }] }] },
+      ],
+    ]),
+  ),
+  "blur of radius 0": sceneOf("blur", { radius: 0 }),
+  "blur of radius -12": blur({ radius: -12 }),
+  "blur of radius 12, half transparent": blur({ radius: 12 }, HALF_TRANSPARENT_PICTURE),
+  "blur of the colours of one": blur({ radius: 12, ignoreAlpha: true }),
   "one colour everywhere": { layers: [{ picture: FLAT_PICTURE }] },
   "hsb_blur of two reds": hsbBlur(TWO_REDS, 20),
   "hsb_blur of red and cyan": hsbBlur(RED_AND_CYAN, 20),

@@ -56,7 +56,7 @@ bun run check:card amd   # or nvidia, intel, or default for the one that the bro
 ### Places in a shader
 
 A shader gets a picture of only the visible part of its layer, with room around it when an Outer Stroke, a
-Drop Shadow, an Outer Glow or an Anaglyph needs that. They ask for it through `padding`, and `helpers/room.ts` counts it for the shaders on the scene.
+Drop Shadow, an Outer Glow, an Anaglyph or a Blur needs that. They ask for it through `padding`, and `helpers/room.ts` counts it for the shaders on the scene.
 `place.frag`, which is in front of every shader too, has what stays in place all the same:
 
 - `pixelAt(vTextureCoord)` is the pixel counted from the corner of the layer, or of the scene for a shader on the scene.
@@ -66,7 +66,8 @@ Drop Shadow, an Outer Glow or an Anaglyph needs that. They ask for it through `p
 - What of a layer is outside the scene isn't in its picture. A shader that needs it lets PixiJS draw it by setting
   `clipToViewport` to false, see Kaleidoscope.
 
-`BlurredAlpha` gives the shape of the picture, blurred as far as you like at little cost, for whatever lies around it.
+`Blurred` gives the picture, blurred as far as you like at little cost: its colours for Blur, or only its shape for whatever lies around it.
+A shader that reads it with `blurred_picture.frag` is faster, and works a narrow blur out by itself. See Blur.
 `ShapeBehindShader` puts that shape behind the picture, in one colour: see Drop Shadow and Outer Glow.
 
 ### Earlier pictures

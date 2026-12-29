@@ -19,6 +19,7 @@ import {
   BEYOND,
   BLENDED,
   BLENDS,
+  BLUR_RADII,
   CHECK_SCENES,
   FLAT_LAYERS,
   GRIDS,
@@ -136,7 +137,7 @@ const CHANGES_NOTHING = ["adjustment", "light_split", "onion_skin"];
 const REACH: Record<string, number> = {
   anaglyph: 10,
   antialias: 1,
-  blur: 5,
+  blur: 8,
   crosses: 10,
   drop_shadow: 18,
   hnoise: 1,
@@ -2442,6 +2443,126 @@ test("Outer Stroke gives a picture that covers the scene no edge to blur", () =>
       ROUNDING,
     ),
   ).toBe(0);
+});
+
+describe("blur", () => {
+  const COLOUR = [200, 60, 120];
+  /** Where the pixels of a smaller picture begin makes so small a difference, of 255. */
+  const GRID = 5;
+
+  /** The alpha from the middle of the small layer to the edge of the scene, on each side. */
+  const sidesOf = (name: string) => {
+    const picture = draw(name);
+    const along = (x: number, y: number, stepX: number, stepY: number, count: number) =>
+      Array.from({ length: count }, (_, i) => alphaAt(picture, x + i * stepX, y + i * stepY));
+    return {
+      left: along(149, 100, -1, 0, 150),
+      right: along(150, 100, 1, 0, 150),
+      // As many pixels up to the edge of the layer, which is 25 closer there.
+      up: along(150, 99, 0, -1, 100),
+      down: along(150, 100, 0, 1, 100),
+    };
+  };
+
+  for (const radius of BLUR_RADII) {
+    const name = `blur of radius ${radius}`;
+
+    test(`goes past the edges, smoothly and as far on all sides: ${radius}`, () => {
+      const { left, right, up, down } = sidesOf(name);
+      for (const [side, other, edge] of [
+        [left, right, 75],
+        [up, down, 50],
+      ] as const) {
+        side.forEach((alpha, i) => {
+          expect(Math.abs(alpha - other[i]!)).toBeLessThanOrEqual(GRID);
+          expect(alpha).toBeLessThanOrEqual(side[i - 1] ?? 255);
+        });
+        // Halfway at the edge, and nothing is left where it ends.
+        expect(Math.abs((side[edge - 1]! + side[edge]!) / 2 - side[0]! / 2)).toBeLessThan(6);
+        expect(side[edge + Math.ceil(1.5 * radius) + 1] ?? 0).toBe(0);
+      }
+    });
+
+    test(`is as strong as the radius says: ${radius}`, () => {
+      // Those reach as far as the middle of the layer.
+      if (radius > 25) return;
+      // How much it falls from one pixel to the next is how much each distance counts.
+      const { right } = sidesOf(name);
+      let [sum, squares] = [0, 0];
+      right.slice(1).forEach((alpha, i) => {
+        const fall = right[i]! - alpha;
+        sum += fall;
+        squares += fall * (i + 1 - 75) ** 2;
+      });
+      expect(Math.sqrt(squares / sum) / (Math.hypot(1, 1.44 * radius) / 3)).toBeWithin(0.9, 1.1);
+    });
+
+    test(`has no dark fringe: ${radius}`, () => {
+      const { pixels } = draw(name);
+      let wrong = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        const alpha = pixels[i + 3]!;
+        COLOUR.forEach((value, channel) => {
+          wrong += Number(Math.abs(pixels[i + channel]! - (value * alpha) / 255) > ROUNDING);
+        });
+      }
+      expect(wrong).toBe(0);
+    });
+
+    test(`does the same on the scene: ${radius}`, () => {
+      expect(differing(draw(name), draw(`${name}, on the scene`), GRID)).toBe(0);
+    });
+
+    test(`doesn't fade at the edges of the scene: ${radius}`, () => {
+      expect(
+        differing(
+          draw("one colour everywhere"),
+          draw(`${name} of one colour everywhere`),
+          ROUNDING,
+        ),
+      ).toBe(0);
+    });
+  }
+
+  test("changes nothing without a radius", () => {
+    expect(differing(original, draw("blur of radius 0"), 0)).toBe(0);
+  });
+
+  test("is the same with a radius below 0", () => {
+    expect(differing(draw("blur of radius 12"), draw("blur of radius -12"), 0)).toBe(0);
+  });
+
+  test("is half as opaque of what is half transparent", () => {
+    const whole = draw("blur of radius 12");
+    const half = {
+      ...whole,
+      pixels: whole.pixels.map((value) => Math.round((value * 128) / 255)),
+    };
+    expect(
+      differing(half, draw("blur of radius 12, half transparent"), 2 * ROUNDING),
+    ).toBe(0);
+  });
+
+  test("keeps the shape with ignoreAlpha, and blurs the colours in it", () => {
+    expect(
+      differing(draw("one colour, small"), draw("blur of the colours of one"), ROUNDING),
+    ).toBe(0);
+    const { pixels } = draw("blur-shape");
+    const alphas = (all: Uint8Array) => all.filter((_, i) => i % 4 === 3);
+    expect(alphas(pixels)).toEqual(alphas(original.pixels));
+    expect(differing(original, draw("blur-shape"), 20)).toBeGreaterThan(5000);
+  });
+
+  for (const name of ["blur-large", "blur-shape"]) {
+    test(`shows on the screen as it is exported: ${name}`, () => {
+      const { picture, screen } = drawings[name]!;
+      const onBlack = picture.pixels.map((value, i) => (i % 4 === 3 ? 255 : value));
+      expect(
+        differing({ ...picture, pixels: onBlack }, screen, COLOUR_TOLERANCE),
+      ).toBeLessThanOrEqual(PIXEL_TOLERANCE);
+      addsNoLight(name);
+    });
+  }
 });
 
 describe("hsb_blur averages hues round the colour circle", () => {

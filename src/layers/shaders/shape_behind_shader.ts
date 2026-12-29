@@ -11,7 +11,7 @@ import {
   type UniformData,
 } from "pixi.js";
 import { DataStore } from "../../ktu/ui/core/data_store.js";
-import { BlurredAlpha } from "./blurred_alpha.js";
+import { Blurred } from "./blurred.js";
 import { ShaderLayer, type ShaderLayerState } from "./shader_layer.js";
 import fragment from "./shape_behind.frag?raw";
 
@@ -29,7 +29,7 @@ export const between = (least: number, value: number, most: number): number =>
 export abstract class ShapeBehindShader extends ShaderLayer {
   declare _state: ShapeBehindShaderState;
   fragment: string = fragment;
-  private blurredAlpha!: BlurredAlpha;
+  private blurred!: Blurred;
 
   /** How far the shape fades out beyond that of the picture, in pixels. */
   protected abstract getSoftness(): number;
@@ -44,7 +44,7 @@ export abstract class ShapeBehindShader extends ShaderLayer {
 
   buildShader(): void {
     super.buildShader();
-    this.blurredAlpha = new BlurredAlpha();
+    this.blurred = new Blurred();
     // PixiJS asks for it each time it draws, and only then is the place of the layer up to date.
     Object.defineProperty(this.shader, "padding", {
       get: () => this.getRoom(),
@@ -99,7 +99,7 @@ export abstract class ShapeBehindShader extends ShaderLayer {
     output: RenderSurface,
     clearMode: boolean,
   ): void {
-    const { texture, margin } = this.blurredAlpha.draw(
+    const { texture, margin } = this.blurred.draw(
       filterManager,
       input,
       this.getSoftness(),
@@ -120,6 +120,6 @@ export abstract class ShapeBehindShader extends ShaderLayer {
 
   unbind(): void {
     super.unbind();
-    this.blurredAlpha.destroy();
+    this.blurred.destroy();
   }
 }
