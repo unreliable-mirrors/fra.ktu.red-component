@@ -408,6 +408,14 @@ export const REFERENCE_SCENES: Record<string, SceneRequest> = {
     layers: [{ picture: TEST_PICTURE, scale: 0.5 }],
     shaders: [{ type: "blur", radius: 40 }],
   },
+  "palette_recolour-greys": sceneOf("palette_recolour", {
+    color1: "#ff0f4b",
+    color2: "#0f9fff",
+    color3: "#101010",
+    color4: "#808080",
+    color5: "#ffffff",
+    onlyHue: false,
+  }),
   "blur-shape": sceneOf("blur", { radius: 20, ignoreAlpha: true }),
   "hsb_blur-large": hsbBlur(TEST_PICTURE, 40, { scale: 0.5 }),
   "hsb_blur-shape": sceneOf("hsb_blur", {
@@ -1411,6 +1419,27 @@ const pairAsRecolour = (pair: 1 | 2, { fromColor, toColor, threshold, ...only }:
   [`toColor${pair}`]: toColor,
   [`threshold${pair}`]: threshold,
 });
+
+/** Of a palette with colours, with greys, and with both. */
+const COLOUR_PALETTE = { color1: "#ff0f4b", color2: "#ffd60f", color3: "#0fff8b", color4: "#0f9fff", color5: "#a70fff" };
+const GREY_PALETTE = { color1: "#000000", color2: "#404040", color3: "#808080", color4: "#c0c0c0", color5: "#ffffff" };
+const MIXED_PALETTE = { color1: "#ff0000", color2: "#0000ff", color3: "#000000", color4: "#808080", color5: "#ffffff" };
+export const PALETTES = { colours: COLOUR_PALETTE, greys: GREY_PALETTE, both: MIXED_PALETTE };
+const ONLY = {
+  hue: { onlyHue: true },
+  saturation: { onlyHue: false, onlySaturation: true },
+  lightness: { onlyHue: false, onlyLightness: true },
+  whole: { onlyHue: false },
+};
+const palettes: Record<string, SceneRequest> = Object.fromEntries(
+  Object.entries(PALETTES).flatMap(([kind, palette]) =>
+    Object.entries(ONLY).map(([only, fields]) => [
+      `palette_recolour, ${kind}, ${only}`,
+      sceneOf("palette_recolour", { ...palette, ...fields }, COLOURS),
+    ]),
+  ),
+);
+
 const dualRecolours: Record<string, SceneRequest> = {
   ...Object.fromEntries(
     Object.entries(RECOLOURS).flatMap(([name, values]) => {
@@ -1854,6 +1883,7 @@ export const CHECK_SCENES: Record<string, SceneRequest> = {
   "hsb_blur of grey and blue": hsbBlur(GREY_AND_BLUE, 20),
   "hsb_blur of nothing around": hsbBlur(TEST_PICTURE, 0),
   "red and cyan": { layers: [{ picture: RED_AND_CYAN }] },
+  ...palettes,
   ...Object.fromEntries(
     [1, 2, 3, 6].map((levels) => [
       `brightness_posterize with ${levels} levels`,

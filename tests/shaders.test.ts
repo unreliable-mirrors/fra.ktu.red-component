@@ -27,6 +27,7 @@ import {
   HIDDEN,
   KALEIDOSCOPES,
   KEEP_ONE_COLOUR,
+  PALETTES,
   LINES,
   LUMA_KEYS,
   NOTHING_TO_SMOOTH,
@@ -1605,6 +1606,46 @@ describe("rgblend", () => {
         0,
       ),
     ).toBe(0);
+  });
+});
+
+describe("palette_recolour", () => {
+  /** The picture has the greys in its first rows, and below them every hue. */
+  const pixelsOf = (only: string, palette: string) => {
+    const { pixels } = draw(`palette_recolour, ${palette}, ${only}`);
+    return Array.from({ length: pixels.length / 4 }, (_, i) => [...pixels.slice(i * 4, i * 4 + 3)]);
+  };
+  const colourful = ([red, green, blue]: number[]) =>
+    Math.max(red!, green!, blue!) - Math.min(red!, green!, blue!);
+  const hex = (colour: number[]) => `#${colour.map((value) => value.toString(16).padStart(2, "0")).join("")}`;
+
+  for (const only of ["hue", "saturation", "whole"]) {
+    test(`a palette of greys gives only greys: ${only}`, () => {
+      expect(Math.max(...pixelsOf(only, "greys").map(colourful))).toBeLessThanOrEqual(1);
+    });
+  }
+
+  for (const [kind, palette] of Object.entries(PALETTES)) {
+    test(`without an option it gives the colours of the palette and no others: ${kind}`, () => {
+      const found = new Set(pixelsOf("whole", kind).map(hex));
+      expect([...found].sort()).toEqual(Object.values(palette).sort());
+    });
+  }
+
+  test("greys stay grey beside a palette of both", () => {
+    for (const only of ["hue", "saturation", "whole"]) {
+      const greys = pixelsOf(only, "both").slice(0, 300 * 39);
+      expect(Math.max(...greys.map(colourful))).toBeLessThanOrEqual(1);
+    }
+  });
+
+  test("strong colours near a colour of the palette get that one, and those far from all a grey", () => {
+    const pixels = pixelsOf("whole", "both");
+    // Row 119 has every hue, with nearly no white in it.
+    const at = (degrees: number) => hex(pixels[119 * 300 + Math.round((degrees / 360) * 300)]!);
+    expect(at(10)).toBe("#ff0000");
+    expect(at(230)).toBe("#0000ff");
+    expect(at(120)).toBe("#ffffff");
   });
 });
 

@@ -35,47 +35,67 @@ float hueDistance(float h1, float h2)
     return min(d, 1.0 - d);
 }
 
+// A colour of the palette whose channels are closer than this is a grey: nobody sees its hue.
+const float GREY = 0.03;
+
 void main(){
     vec4 oTex = texture(uTexture, vTextureCoord);
     vec3 hsv = rgb2hsv(ownColour(oTex));
 
-    vec3 color1 = rgb2hsv(uColor1.rgb);
-    vec3 color2 = rgb2hsv(uColor2.rgb);
-    vec3 color3 = rgb2hsv(uColor3.rgb);
-    vec3 color4 = rgb2hsv(uColor4.rgb);
-    vec3 color5 = rgb2hsv(uColor5.rgb);
+    vec3 palette[5];
+    palette[0] = uColor1.rgb;
+    palette[1] = uColor2.rgb;
+    palette[2] = uColor3.rgb;
+    palette[3] = uColor4.rgb;
+    palette[4] = uColor5.rgb;
 
-    float distance1 = color1.z > 0.0 ? hueDistance(color1.x, hsv.x) : 999.0;
-    float distance2 = color2.z > 0.0 ? hueDistance(color2.x, hsv.x) : 999.0;
-    float distance3 = color3.z > 0.0 ? hueDistance(color3.x, hsv.x) : 999.0;
-    float distance4 = color4.z > 0.0 ? hueDistance(color4.x, hsv.x) : 999.0;
-    float distance5 = color5.z > 0.0 ? hueDistance(color5.x, hsv.x) : 999.0;
+    // The colour with the nearest hue, and the grey that is as light. Where some are equally near, the last one wins.
+    vec3 colour = vec3(0.0);
+    vec3 grey = vec3(0.0);
+    float toColour = 999.0;
+    float toGrey = 999.0;
+    for(int i = 0; i < 5; i++){
+        vec3 own = palette[i];
+        vec3 candidate = rgb2hsv(own);
+        float chroma = candidate.z - min(own.r, min(own.g, own.b));
+        if(chroma < GREY){
+            float far = abs(candidate.z - hsv.z);
+            if(far <= toGrey){
+                toGrey = far;
+                grey = vec3(0.0, 0.0, candidate.z);
+            }
+        }else{
+            float far = hueDistance(candidate.x, hsv.x);
+            if(far <= toColour){
+                toColour = far;
+                colour = candidate;
+            }
+        }
+    }
 
-    float minDistance = min(distance1, min(distance2, min(distance3, min(distance4, distance5))));
+    // On the colour circle the greys are in the middle, the colours of the palette on the edge, and the pixel is as far out as it is
+    // saturated. So a grey gets what is pale, or has a hue far from all the others.
+    bool noColour = toColour > 1.0;
+    bool noGrey = toGrey > 1.0;
+    bool nearerToGrey = hsv.y * cos(toColour * 6.28318530718) < 0.5;
+    bool isGrey = noColour || (!noGrey && nearerToGrey);
+    vec3 target = isGrey ? grey : colour;
 
-    vec3 targetColor = color1;
-    if(distance2 == minDistance){
-        targetColor = color2;
-    }
-    if(distance3 == minDistance){
-        targetColor = color3;
-    }
-    if(distance4 == minDistance){
-        targetColor = color4;
-    }
-    if(distance5 == minDistance){
-        targetColor = color5;
-    }
-
+    // Without any of them it is the whole colour, as in Recolour.
+    bool whole = uOnlyHue == 0 && uOnlySaturation == 0 && uOnlyLightness == 0;
     vec3 newColor = hsv;
-    if(uOnlyHue == 1){
-        newColor.x = targetColor.x;
+    if(whole || uOnlyHue == 1){
+        newColor.x = target.x;
+        // A grey has no hue to give, so it takes the hue away.
+        if(isGrey){
+            newColor.y = 0.0;
+        }
     }
-    if(uOnlySaturation == 1){
-        newColor.y = targetColor.y;
+    if(whole || uOnlySaturation == 1){
+        newColor.y = target.y;
     }
-    if(uOnlyLightness == 1){
-        newColor.z = targetColor.z;
+    if(whole || uOnlyLightness == 1){
+        newColor.z = target.z;
     }
 
     vec4 tex = vec4(hsv2rgb(newColor) * oTex.a, oTex.a);
