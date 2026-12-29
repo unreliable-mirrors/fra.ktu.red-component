@@ -12,6 +12,7 @@ import {
   paintDifference,
   SLOPES,
   toPng,
+  WIDTH,
   type Picture,
 } from "./support/picture.ts";
 import {
@@ -24,6 +25,7 @@ import {
   CHECK_SCENES,
   DIVIDED_BY,
   DRIP_ANGLES,
+  FADINGS,
   FLAT_LAYERS,
   GRIDS,
   HEALINGS,
@@ -33,16 +35,20 @@ import {
   KEEP_ONE_COLOUR,
   PALETTES,
   LINES,
+  LONG_FEEDBACKS,
   LUMA_KEYS,
   NOTHING_TO_SMOOTH,
   NO_DRAGS,
+  NO_FEEDBACKS,
   NO_MOVEMENTS,
+  ODD_FEEDBACKS,
   OTHER_VALUES,
   PLACED_SHADERS,
   READ_ANOTHER_LAYER,
   RECOLOURS,
   REFERENCE_SCENES,
   SAME_DRAGS,
+  SAME_FEEDBACKS,
   SAME_MOVEMENTS,
   SAME_ONIONS,
   SEEDS,
@@ -140,7 +146,7 @@ describe("reference pictures", () => {
 });
 
 /** What these do with their default values is nothing. */
-const CHANGES_NOTHING = ["adjustment", "datamosh", "onion_skin"];
+const CHANGES_NOTHING = ["adjustment", "datamosh", "feedback", "onion_skin"];
 
 /** How far these move or spread colours, in pixels, so what is transparent can get some of them. */
 const REACH: Record<string, number> = {
@@ -1198,6 +1204,10 @@ describe("onion_skin", () => {
       "after that export": 8,
       "that one hidden": 0,
       "that one shown again": 8,
+      "one that zooms its last result": 2,
+      "steps left out": 3,
+      "that zoom hidden": 0,
+      "that zoom shown again": 2,
       "the layer removed": 0,
     });
   });
@@ -1354,6 +1364,155 @@ describe("datamosh", () => {
   });
 
   for (const name of ["datamosh-moved", "datamosh-guided"]) {
+    test(`shows on the screen as it is exported: ${name}`, () => {
+      const { picture, screen } = drawings[name]!;
+      const onBlack = picture.pixels.map((value, i) => (i % 4 === 3 ? 255 : value));
+      expect(
+        differing({ ...picture, pixels: onBlack }, screen, COLOUR_TOLERANCE),
+      ).toBeLessThanOrEqual(PIXEL_TOLERANCE);
+      addsNoLight(name);
+    });
+  }
+});
+
+describe("feedback", () => {
+  const COLOUR = [200, 60, 120];
+  /** What is left of a value after so many steps. */
+  const left = (value: number, steps: number): number =>
+    steps === 0 ? value : Math.max(0, left(value, steps - 1) * 0.9 - 0.5);
+  const isLeft = (name: string, x: number, y: number, colour: number[], steps: number) =>
+    isNear(colourAt(name, x, y), [...colour, 255].map((value) => left(value, steps)));
+
+  test("goes on from its last result, a little fainter each time", () => {
+    const name = "feedback to the right";
+    const copies = [1, 2, 3, 4, 5].map((steps): [Rectangle, number] => [
+      [80 + 10 * (steps - 1), 80, 80 + 10 * steps, 120],
+      left(255, steps),
+    ]);
+    expect(wrong(name, [[20, 80, 80, 120], 255], ...copies)).toBe(0);
+    isLeft(name, 50, 100, COLOUR, 0);
+    isLeft(name, 115, 100, COLOUR, 4);
+  });
+
+  for (const name in SAME_FEEDBACKS) {
+    test(`looks the same ${name}`, () => {
+      expect(
+        differing(draw("feedback to the right"), draw(`feedback ${name}`), ROUNDING),
+      ).toBe(0);
+    });
+  }
+
+  for (const name in NO_FEEDBACKS) {
+    test(`shows only the picture: ${name}`, () => {
+      expect(
+        differing(draw("a small layer on the left"), draw(`feedback, ${name}`), 0),
+      ).toBe(0);
+    });
+  }
+
+  test("leaves copies where the layer was, also when it is gone", () => {
+    const at = (x: number): Rectangle => [x - 30, 80, x + 30, 120];
+    expect(
+      wrong(
+        "feedback of a layer that moves",
+        [at(250), 255],
+        [at(180), left(255, 1)],
+        [at(110), left(255, 2)],
+        [at(40), left(255, 3)],
+      ),
+    ).toBe(0);
+    expect(wrong("feedback of a layer that is gone", [at(50), left(255, 2)])).toBe(0);
+  });
+
+  test("turns clockwise around the middle of the scene or of its layer, or around another place", () => {
+    const layer: [Rectangle, number] = [[180, 80, 240, 120], 255];
+    const old = left(255, 1);
+    expect(wrong("feedback, a turn on the scene", layer, [[130, 130, 170, 190], old])).toBe(0);
+    expect(wrong("feedback, a turn on the layer", layer, [[190, 70, 230, 130], old])).toBe(0);
+    expect(wrong("feedback, a turn around its corner", layer, [[180, 120, 220, 180], old])).toBe(0);
+  });
+
+  test("gets larger or smaller around its centre", () => {
+    const larger = "feedback, twice as large";
+    for (const [x, y] of [[92, 100], [207, 100], [150, 62], [150, 137]] as const) {
+      isLeft(larger, x, y, COLOUR, 1);
+    }
+    for (const [x, y] of [[87, 100], [212, 100], [150, 57], [150, 142]] as const) {
+      expect(alphaAt(draw(larger), x, y)).toBe(0);
+    }
+    // In another hue. A tenth of the picture is seen through it, and at least half of its light.
+    const smaller = "feedback, half as large, in front";
+    for (const [x, y] of [[77, 100], [222, 100], [150, 52], [150, 147]] as const) {
+      const [red, green, blue] = [120, 200, 60].map(
+        (value, i) => Math.max(left(value, 1) + COLOUR[i]! * (1 - left(255, 1) / 255), COLOUR[i]! / 2),
+      );
+      isNear(colourAt(smaller, x, y), [red!, green!, blue!, 255]);
+    }
+    for (const [x, y] of [[72, 100], [227, 100], [150, 47], [150, 152]] as const) {
+      isLeft(smaller, x, y, COLOUR, 0);
+    }
+  });
+
+  test("shifts the hue in each step", () => {
+    isLeft("feedback, a hue shift", 85, 100, [120, 200, 60], 1);
+    isLeft("feedback, a hue shift", 95, 100, [60, 120, 200], 2);
+  });
+
+  test("on an opaque picture, what is lighter shines through", () => {
+    const name = "feedback of light on dark";
+    const lightAt = (name: string, x: number) => colourAt(name, x, 100)[0]!;
+    expect(Math.abs(lightAt(name, 155) - left(240, 1))).toBeLessThanOrEqual(ROUNDING);
+    expect(Math.abs(lightAt(name, 165) - left(240, 2))).toBeLessThanOrEqual(ROUNDING);
+    expect([lightAt(name, 145), lightAt(name, 175)]).toEqual([240, 40]);
+    expect(
+      differing(draw("light and dark"), draw(`${name}, nothing through`), 0),
+    ).toBe(0);
+    const dark = 40 * (1 - left(255, 1) / 255);
+    expect(
+      Math.abs(lightAt(`${name}, in front`, 155) - left(240, 1) - dark),
+    ).toBeLessThanOrEqual(ROUNDING);
+  });
+
+  for (const name in FADINGS) {
+    for (const floats of ["", ", in floats"]) {
+      test(`leaves no ghosts, even with the largest amount: ${name}${floats}`, () => {
+        const { pixels } = draw(`feedback ${name}, long gone${floats}`);
+        expect(pixels.reduce((a, b) => Math.max(a, b), 0)).toBe(0);
+      });
+    }
+  }
+
+  for (const name in LONG_FEEDBACKS) {
+    test(`never turns white, or into a blur only: ${name}`, () => {
+      const [picture, seen] = [draw("opaque colours"), draw(`feedback ${name}, for long`)];
+      const share = ({ pixels }: Picture, counts: (channels: number[], below: number[]) => boolean) => {
+        const row = 4 * WIDTH;
+        let count = 0;
+        for (let i = 0; i + row < pixels.length; i += 4) {
+          count += Number(counts([...pixels.slice(i, i + 3)], [...pixels.slice(i + row, i + row + 3)]));
+        }
+        return count / (pixels.length / 4);
+      };
+      expect(share(seen, (channels) => Math.min(...channels) > 240)).toBeLessThan(0.1);
+      const isEdge = (least: number) => (channels: number[], below: number[]) =>
+        channels.some((value, i) => Math.abs(value - below[i]!) > least);
+      // In front of the picture, half of its light is seen.
+      expect(share(seen, isEdge(10))).toBeGreaterThan(share(picture, isEdge(20)) / 2);
+    });
+  }
+
+  for (const name in ODD_FEEDBACKS) {
+    test(`draws a picture with ${name}`, () => {
+      const picture = draw(`feedback with ${name}`);
+      addsNoLight(`feedback with ${name}`);
+      const missing = original.pixels.filter(
+        (alpha, i) => i % 4 === 3 && alpha - picture.pixels[i]! > ROUNDING,
+      );
+      expect(missing.length).toBe(0);
+    });
+  }
+
+  for (const name of ["feedback-moved", "feedback-away"]) {
     test(`shows on the screen as it is exported: ${name}`, () => {
       const { picture, screen } = drawings[name]!;
       const onBlack = picture.pixels.map((value, i) => (i % 4 === 3 ? 255 : value));

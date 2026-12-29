@@ -42,7 +42,8 @@ export type ShaderType =
   | "outer_glow"
   | "drip"
   | "vhs"
-  | "datamosh";
+  | "datamosh"
+  | "feedback";
 export type ModulatorType = "lfo" | "random" | "ring" | "compressor";
 
 export const AVAILABLE_LAYERS: LayerType[] = ["background", "video", "camera"];
@@ -90,6 +91,7 @@ export const AVAILABLE_SHADERS: ShaderType[] = [
   "drip",
   "vhs",
   "datamosh",
+  "feedback",
 ];
 export const AVAILABLE_MODULATORS: ModulatorType[] = [
   "lfo",
@@ -114,7 +116,7 @@ export const CATEGORIZED_SHADERS: Record<string, ShaderType[]> = {
     "bichromatic_split",
     "rgblend",
   ],
-  distortion: ["montecarlo", "pixelate", "scramble", "blur", "hsb_blur", "antialias", "kaleidoscope", "drip", "datamosh"],
+  distortion: ["montecarlo", "pixelate", "scramble", "blur", "hsb_blur", "antialias", "kaleidoscope", "drip", "datamosh", "feedback"],
   stylize: [
     "anaglyph",
     "crosses",

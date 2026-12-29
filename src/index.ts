@@ -61,6 +61,7 @@ export type { OuterGlowShaderState } from "./layers/shaders/outer_glow/outer_glo
 export type { DripShaderState } from "./layers/shaders/drip/drip_shader.js";
 export type { VhsShaderState } from "./layers/shaders/vhs/vhs_shader.js";
 export type { DatamoshShaderState } from "./layers/shaders/datamosh/datamosh_shader.js";
+export type { FeedbackShaderState } from "./layers/shaders/feedback/feedback_shader.js";
 export { PixelateShader } from "./layers/shaders/pixelate/pixelate_shader.js";
 export { AdjustmentShader } from "./layers/shaders/adjustment/adjustment_shader.js";
 export { BlurShader } from "./layers/shaders/blur/blur_shader.js";
@@ -104,6 +105,7 @@ export { OuterGlowShader } from "./layers/shaders/outer_glow/outer_glow_shader.j
 export { DripShader } from "./layers/shaders/drip/drip_shader.js";
 export { VhsShader } from "./layers/shaders/vhs/vhs_shader.js";
 export { DatamoshShader } from "./layers/shaders/datamosh/datamosh_shader.js";
+export { FeedbackShader } from "./layers/shaders/feedback/feedback_shader.js";
 export type { ModulatorState } from "./modulators/imodulator.js";
 export type { LfoModulatorState } from "./modulators/lfo_modulator.js";
 export type { RingModulatorState } from "./modulators/ring_modulator.js";

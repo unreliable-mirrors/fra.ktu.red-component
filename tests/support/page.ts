@@ -475,6 +475,11 @@ const countTextures = async (picture: string) => {
   step("after that export", () => end());
   step("that one hidden", () => (mosh.visible = false));
   step("that one shown again", () => (mosh.visible = true));
+  const feedback = { ...defaultsOf("feedback"), id: nextId++ };
+  step("one that zooms its last result", () => (scene.layers[0].shaders = [feedback]));
+  step("steps left out", () => (time += 3));
+  step("that zoom hidden", () => (feedback.visible = false));
+  step("that zoom shown again", () => (feedback.visible = true));
   store.setStore(`${SCENE}.layers`, []);
   showFrame();
   seen["the layer removed"] = watch.made.size;

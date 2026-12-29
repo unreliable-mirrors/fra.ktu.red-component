@@ -134,6 +134,10 @@ import {
   type DatamoshShaderState,
 } from "../shaders/datamosh/datamosh_shader.js";
 import {
+  FeedbackShader,
+  type FeedbackShaderState,
+} from "../shaders/feedback/feedback_shader.js";
+import {
   StrobeShader,
   type StrobeShaderState,
 } from "../shaders/strobe/strobe_shader.js";
@@ -523,6 +527,13 @@ export abstract class DisplayLayer extends BaseLayer {
             layer = new DatamoshShader(
               this.sceneStateId,
               shader as DatamoshShaderState,
+              this.sceneStateId + ".layers.!" + this._state.id + ".shaders",
+            );
+            break;
+          case "feedback":
+            layer = new FeedbackShader(
+              this.sceneStateId,
+              shader as FeedbackShaderState,
               this.sceneStateId + ".layers.!" + this._state.id + ".shaders",
             );
             break;

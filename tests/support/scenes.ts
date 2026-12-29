@@ -36,6 +36,7 @@ const FLAT_GREY = asAddress(paintTwoColours([128, 128, 128], [128, 128, 128]));
 const RECTANGLE = asAddress(paintRectangle());
 const SHAPES = asAddress(paintShapes());
 /** Hues just below and just above 0. */
+const LIGHT_AND_DARK = asAddress(paintTwoColours([240, 240, 240], [40, 40, 40]));
 const TWO_REDS = asAddress(paintTwoColours([230, 20, 50], [230, 50, 20]));
 const RED_AND_CYAN = asAddress(paintTwoColours([255, 0, 0], [0, 255, 255]));
 const RED_AND_BLUE = asAddress(paintTwoColours([255, 0, 0], [0, 0, 255]));
@@ -484,6 +485,11 @@ export const REFERENCE_SCENES: Record<string, SceneRequest> = {
   }),
   "drip-dark": sceneOf("drip", { meltDark: true, threshold: 0.3, length: 60, columnWidth: 8 }),
   "drip-threads": sceneOf("drip", { columnWidth: 1, length: 60 }),
+  "feedback-moved": onWay("feedback"),
+  "feedback-away": {
+    ...sceneOf("feedback", { zoom: 0.9, turn: 8, hueShift: 15, front: true }),
+    moments: Array.from({ length: 26 }, (_, time) => ({ time })),
+  },
   "drip-slanted": {
     layers: [
       {
@@ -1033,6 +1039,180 @@ export const SAME_ONIONS: Record<string, SceneRequest> = {
       { time: 49, layers: [smallAt(250)] },
     ],
   }),
+};
+
+/** Its last result goes 10 pixels to the right in each step, and only 0.9 of it stays. */
+const SHIFT = { type: "feedback", zoom: 1, turn: 0, shiftX: 10, amount: 0.9 };
+const each = (from: number, to: number, moment: Partial<Moment> = {}): Moment[] =>
+  Array.from({ length: to - from + 1 }, (_, i) => ({ ...moment, time: from + i }));
+const feedback = (
+  shaders: ShaderRequest[] = [SHIFT],
+  scene: Partial<SceneRequest> = {},
+  x = 50,
+): SceneRequest => ({
+  layers: [{ picture: FLAT_PICTURE, ...smallAt(x), shaders }],
+  moments: each(0, 5),
+  ...scene,
+});
+
+const onSceneToo = (scene: SceneRequest): SceneRequest => ({ ...scene, ...onScene(scene) });
+
+/** All of these look the same. */
+export const SAME_FEEDBACKS: Record<string, SceneRequest> = {
+  "on the scene": onSceneToo(feedback()),
+  "drawn a second time": feedback(),
+  "under a shader on the scene": feedback([SHIFT], { shaders: [{ type: "adjustment" }] }),
+  "after a shader that needs room": feedback([ROOM, SHIFT]),
+  "before a shader that needs room": feedback([SHIFT, ROOM]),
+  "in floats": feedback([SHIFT], { floats: true }),
+  "drawn many times": feedback([SHIFT], {
+    moments: each(0, 5).flatMap((moment) => [moment, { time: moment.time + 0.4 }, { time: moment.time + 0.8 }]),
+  }),
+  "with steps that weren't drawn": feedback([SHIFT], { moments: [{ time: 0 }, { time: 2 }, { time: 5 }] }),
+  "with only the last step drawn": feedback([SHIFT], { moments: [{ time: 0 }, { time: 5 }] }),
+  "edited while time stands still": feedback([SHIFT], {
+    moments: each(0, 5).flatMap((moment) => [
+      { ...moment, layers: [smallAt(200)] },
+      { ...moment, layers: [smallAt(50)] },
+    ]),
+  }),
+  "in an export": feedback([SHIFT], {
+    moments: [...each(7, 12), { time: 0, apart: "begins" }, ...each(1, 5)],
+  }),
+  "after an export": feedback([SHIFT], {
+    moments: [
+      ...each(0, 3),
+      { time: 0, apart: "begins", layers: [smallAt(200)] },
+      { time: 1 },
+      { time: 4, apart: "ends", layers: [smallAt(50)] },
+      { time: 5 },
+    ],
+  }),
+  "after time jumps back": feedback([SHIFT], { moments: [...each(4, 9), ...each(0, 5)] }),
+};
+
+/** In these only the layer itself is seen. */
+export const NO_FEEDBACKS: Record<string, SceneRequest> = {
+  "time jumps back": feedback([SHIFT], { moments: [...each(3, 9), { time: 1 }] }),
+  "time jumps far ahead": feedback([SHIFT], { moments: [...each(0, 5), { time: 60 }] }),
+  "in an export that just began": feedback([SHIFT], {
+    moments: [...each(0, 5), { time: 6, apart: "begins" }],
+  }),
+  "the shader hidden and shown again on a layer": feedback([SHIFT], {
+    moments: [...each(0, 5), ...hideAndShow(6, "onLayers")],
+  }),
+  "the shader hidden and shown again on the scene": onSceneToo(
+    feedback([SHIFT], { moments: [...each(0, 5), ...hideAndShow(6, "shaders")] }),
+  ),
+  "a signal refreshes it": feedback(
+    // It is 1 at the end.
+    [{ ...SHIFT, signaledFields: { refresh: "scene.elapsedTime" } }],
+    { moments: each(25, 30) },
+  ),
+  "without an amount": feedback([{ ...SHIFT, amount: 0 }]),
+  "with an amount below 0": feedback([{ ...SHIFT, amount: -1 }]),
+};
+
+/** With settings that are 0, or that nobody can choose but a signal can give. */
+export const ODD_FEEDBACKS: Record<string, object> = {
+  "a zoom of 0": { zoom: 0 },
+  "a zoom below 0": { zoom: -2 },
+  "a large zoom": { zoom: 1e6 },
+  "an amount of 5": { amount: 5, front: true },
+  "large angles": { turn: 1e5, hueShift: -1e5 },
+  "all of it no number": { zoom: NaN, turn: NaN, shiftX: NaN, hueShift: NaN, panX: NaN, amount: NaN },
+};
+
+/** Up to step 200. The steps in between are made up for, in less time. */
+const LONG: Moment[] = Array.from({ length: 10 }, (_, i) => ({ time: 20 * (i + 1) }));
+/** The layer is seen for five steps and then never again, and the largest amount fades for 200 steps. */
+const fading = (fields: object, floats: boolean): SceneRequest => ({
+  layers: [{ picture: TEST_PICTURE, scale: 0.6 }],
+  shaders: [{ type: "feedback", amount: 1, ...fields }],
+  floats,
+  moments: [...each(0, 5), { time: 6, layers: [{ visible: false }] }, ...LONG],
+});
+export const FADINGS: Record<string, object> = {
+  "that stands still": { zoom: 1, turn: 0 },
+  "that turns, with a hue shift": { zoom: 0.99, turn: 3, hueShift: 7 },
+  "in front": { zoom: 1, turn: 1, front: true },
+};
+
+/** For 200 steps at the largest amount. No copy is seen for longer, so it looks the same after a minute. */
+export const LONG_FEEDBACKS: Record<string, object> = {
+  "towards you": {},
+  "away from you": { zoom: 0.96 },
+  "towards you, in front": { front: true },
+  "away from you, in front": { zoom: 0.96, front: true },
+};
+
+const feedbacks: Record<string, SceneRequest> = {
+  "a small layer on the left": { layers: [{ picture: FLAT_PICTURE, ...smallAt(50) }] },
+  "feedback to the right": feedback(),
+  ...Object.fromEntries(
+    Object.entries(SAME_FEEDBACKS).map(([name, scene]) => [`feedback ${name}`, scene]),
+  ),
+  ...Object.fromEntries(
+    Object.entries(NO_FEEDBACKS).map(([name, scene]) => [`feedback, ${name}`, scene]),
+  ),
+  ...Object.fromEntries(
+    Object.entries(ODD_FEEDBACKS).map(([name, fields]) => [
+      `feedback with ${name}`,
+      { ...sceneOf("feedback", fields), moments: each(0, 5) },
+    ]),
+  ),
+  ...Object.fromEntries(
+    Object.entries(FADINGS).flatMap(([name, fields]) =>
+      [false, true].map((floats) => [
+        `feedback ${name}, long gone${floats ? ", in floats" : ""}`,
+        fading(fields, floats),
+      ]),
+    ),
+  ),
+  ...Object.fromEntries(
+    Object.entries(LONG_FEEDBACKS).map(([name, fields]) => [
+      `feedback ${name}, for long`,
+      { ...sceneOf("feedback", { amount: 1, ...fields }, COLOURS), moments: [{ time: 0 }, ...LONG] },
+    ]),
+  ),
+  "feedback of a layer that moves": feedback([{ ...SHIFT, shiftX: 0 }], {
+    moments: [40, 110, 180, 250].map((x, time) => ({ time, layers: [smallAt(x)] })),
+  }),
+  "feedback of a layer that is gone": feedback([{ ...SHIFT, shiftX: 0 }], {
+    moments: [{ time: 0 }, { time: 1, layers: [smallAt(400)] }, { time: 2 }],
+  }),
+  "feedback, a turn on the scene": onSceneToo(
+    feedback([{ ...SHIFT, shiftX: 0, turn: 90 }], { moments: each(0, 1) }, 210),
+  ),
+  "feedback, a turn on the layer": feedback(
+    [{ ...SHIFT, shiftX: 0, turn: 90 }],
+    { moments: each(0, 1) },
+    210,
+  ),
+  "feedback, a turn around its corner": feedback(
+    [{ ...SHIFT, shiftX: 0, turn: 90, panX: 0, panY: 1 }],
+    { moments: each(0, 1) },
+    210,
+  ),
+  "feedback, twice as large": feedback(
+    [{ ...SHIFT, shiftX: 0, zoom: 2 }],
+    { moments: each(0, 1) },
+    150,
+  ),
+  "feedback, half as large, in front": {
+    ...sceneOf("feedback", { ...SHIFT, shiftX: 0, zoom: 0.5, hueShift: 120, front: true }, FLAT_PICTURE),
+    moments: each(0, 1),
+  },
+  "feedback, a hue shift": feedback([{ ...SHIFT, hueShift: 120, through: 0 }], { moments: each(0, 2) }),
+  ...Object.fromEntries(
+    Object.entries({ "": {}, ", nothing through": { through: 0 }, ", in front": { front: true } }).map(
+      ([name, fields]) => [
+        `feedback of light on dark${name}`,
+        { ...sceneOf("feedback", { ...SHIFT, ...fields }, LIGHT_AND_DARK), moments: each(0, 2) },
+      ],
+    ),
+  ),
+  "light and dark": { layers: [{ picture: LIGHT_AND_DARK }] },
 };
 
 const MOVEMENT = { type: "movement_extraction", delay: 2, softness: 0 };
@@ -1820,6 +2000,7 @@ const USE_A_PLACE: Record<string, SceneRequest> = {
   ...perReader((type) => masked(type, SMALL_BOTH), ""),
   "onion_skin ": onWay("onion_skin"),
   "movement_extraction ": onWay("movement_extraction"),
+  "feedback ": onWay("feedback"),
 };
 export const PLACED_SHADERS = Object.keys(USE_A_PLACE);
 
@@ -2104,6 +2285,7 @@ const vhsScenes: Record<string, SceneRequest> = {
 };
 
 export const CHECK_SCENES: Record<string, SceneRequest> = {
+  ...feedbacks,
   ...drips,
   ...vhsScenes,
   ...datamoshes,

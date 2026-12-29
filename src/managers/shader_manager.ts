@@ -172,6 +172,10 @@ import {
   DatamoshShader,
   type DatamoshShaderState,
 } from "../layers/shaders/datamosh/datamosh_shader.js";
+import {
+  FeedbackShader,
+  type FeedbackShaderState,
+} from "../layers/shaders/feedback/feedback_shader.js";
 
 export const subscribeToShaderUpdates = (sceneStateId: string) => {
   DataStore.getInstance().setStore(
@@ -505,6 +509,13 @@ export const subscribeToShaderUpdates = (sceneStateId: string) => {
               shaderInstance = new DatamoshShader(
                 sceneStateId,
                 shader as DatamoshShaderState,
+                sceneStateId + ".shaders",
+              );
+              break;
+            case "feedback":
+              shaderInstance = new FeedbackShader(
+                sceneStateId,
+                shader as FeedbackShaderState,
                 sceneStateId + ".shaders",
               );
               break;
