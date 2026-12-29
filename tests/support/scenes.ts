@@ -574,6 +574,7 @@ const small = (type: string, fields: object): SceneRequest => ({
 /** What these make of one colour is that same colour, also at the edges, whatever they read around a pixel. */
 export const KEEP_ONE_COLOUR: Record<string, object> = {
   antialias: {},
+  blur: { radius: 10, ignoreAlpha: true },
   crosses: { gridSize: 37, crossSize: 40, lineThickness: 80 },
   hnoise: { noiseSize: 40, lineThickness: 4, strength: 1 },
   hsb_blur: { hueRadius: 10, saturationRadius: 10, lightnessRadius: 10, ignoreAlpha: true },
@@ -1853,6 +1854,12 @@ export const CHECK_SCENES: Record<string, SceneRequest> = {
   "hsb_blur of grey and blue": hsbBlur(GREY_AND_BLUE, 20),
   "hsb_blur of nothing around": hsbBlur(TEST_PICTURE, 0),
   "red and cyan": { layers: [{ picture: RED_AND_CYAN }] },
+  ...Object.fromEntries(
+    [1, 2, 3, 6].map((levels) => [
+      `brightness_posterize with ${levels} levels`,
+      sceneOf("brightness_posterize", { levels }),
+    ]),
+  ),
   "grey and blue": { layers: [{ picture: GREY_AND_BLUE }] },
   "rainbow_halo of red and cyan": rainbowHalo(RED_AND_CYAN, {
     turns: 1,

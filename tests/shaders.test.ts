@@ -1494,6 +1494,29 @@ describe("bichromatic_split", () => {
   });
 });
 
+describe("brightness_posterize", () => {
+  // One level would be a single brightness, so it counts as two, as in Posterize.
+  for (const [levels, expected] of [
+    [1, [0, 255]],
+    [2, [0, 255]],
+    [3, [0, 128, 255]],
+    [6, [0, 51, 102, 153, 204, 255]],
+  ] as const) {
+    test(`gives as many brightnesses as it has levels: ${levels}`, () => {
+      const { pixels } = draw(`brightness_posterize with ${levels} levels`);
+      const found = new Set<number>();
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i + 3] === 255) {
+          const brightness = Math.max(pixels[i]!, pixels[i + 1]!, pixels[i + 2]!);
+          // Half of 255 is rounded to 127 or to 128.
+          found.add(expected.find((level) => Math.abs(level - brightness) <= 1) ?? brightness);
+        }
+      }
+      expect([...found].sort((a, b) => a - b)).toEqual([...expected]);
+    });
+  }
+});
+
 describe("rgblend", () => {
   const own = BLENDED.map((colour) => [...colour]);
 

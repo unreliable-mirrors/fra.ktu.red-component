@@ -64,7 +64,7 @@ export class BlurShader extends BlurringShader {
   }
 
   protected getMostReach(): number {
-    return this.getShapeReach();
+    return this.getReach("radius");
   }
 
   protected draw(

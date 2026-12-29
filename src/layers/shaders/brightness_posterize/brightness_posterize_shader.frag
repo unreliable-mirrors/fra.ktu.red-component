@@ -28,9 +28,10 @@ void main() {
     vec4 oTex = texture(uTexture, vTextureCoord);
     vec4 color = oTex;
 
-    float levels = max(uLevels, 2.0);
+    // The darkest and the brightest are levels too, so there is one step less. As in Posterize, there are at least 2.
+    float steps = max(uLevels, 2.0) - 1.0;
     color.xyz = rgb2hsv(ownColour(oTex));
-    color.z = roundValue(color.z * levels) / levels;
+    color.z = roundValue(color.z * steps) / steps;
     color.xyz = hsv2rgb(color.xyz) * oTex.a;
 
     gl_FragColor = dryWet(oTex, color, uDryWet);
