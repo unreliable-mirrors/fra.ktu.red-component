@@ -56,7 +56,7 @@ bun run check:card amd   # or nvidia, intel, or default for the one that the bro
 ### Places in a shader
 
 A shader gets a picture of only the visible part of its layer, with room around it when an Outer Stroke, a
-Drop Shadow, an Outer Glow, an Anaglyph, a Drip, a VHS or a Blur or HSB Blur needs that. They ask for it through `padding`, and `helpers/room.ts` counts it for the shaders on the scene.
+Drop Shadow, an Outer Glow, an Anaglyph, a Drip, a VHS, Edges or a Blur or HSB Blur needs that. They ask for it through `padding`, and `helpers/room.ts` counts it for the shaders on the scene.
 `place.frag`, which is in front of every shader too, has what stays in place all the same:
 
 - `pixelAt(vTextureCoord)` is the pixel counted from the corner of the layer, or of the scene for a shader on the scene.
@@ -71,6 +71,8 @@ A shader that reads it with `blurred_picture.frag` is faster, and works a narrow
 how far a blur goes past its layer. HSB Blur first draws pictures of the hue and of the other parts, and blurs those.
 `ShapeBehindShader` puts that shape behind the picture, in one colour: see Drop Shadow and Outer Glow.
 `NearestEdge` finds how far the nearest edge of a shape is, up to 2000 pixels, at a cost that hardly grows with the distance: see Outer Stroke.
+`EdgeFinder` finds the edges in a picture, by colour and by alpha: how strong each is, the thin line through it, and how far the nearest line is.
+A shader reads them with `edge_data.frag`: see Edges.
 
 ### Earlier pictures
 

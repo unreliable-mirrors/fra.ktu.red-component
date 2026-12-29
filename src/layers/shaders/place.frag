@@ -1,6 +1,6 @@
 // This is in front of the code of every shader too. A shader gets a picture of the visible part of what it is on, with
-// room around it when an Outer Stroke, a Drop Shadow, an Outer Glow, an Anaglyph, a Drip, a VHS or a blur needs that. So a
-// grid begins at `uOrigin`, or it moves over the picture.
+// room around it when an Outer Stroke, a Drop Shadow, an Outer Glow, an Anaglyph, a Drip, a VHS, Edges or a blur needs that.
+// So a grid begins at `uOrigin`, or it moves over the picture.
 
 uniform highp vec4 uInputSize;
 uniform highp vec4 uInputPixel;

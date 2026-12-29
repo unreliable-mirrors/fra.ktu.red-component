@@ -138,6 +138,10 @@ import {
   type FeedbackShaderState,
 } from "../shaders/feedback/feedback_shader.js";
 import {
+  EdgesShader,
+  type EdgesShaderState,
+} from "../shaders/edges/edges_shader.js";
+import {
   StrobeShader,
   type StrobeShaderState,
 } from "../shaders/strobe/strobe_shader.js";
@@ -534,6 +538,13 @@ export abstract class DisplayLayer extends BaseLayer {
             layer = new FeedbackShader(
               this.sceneStateId,
               shader as FeedbackShaderState,
+              this.sceneStateId + ".layers.!" + this._state.id + ".shaders",
+            );
+            break;
+          case "edges":
+            layer = new EdgesShader(
+              this.sceneStateId,
+              shader as EdgesShaderState,
               this.sceneStateId + ".layers.!" + this._state.id + ".shaders",
             );
             break;

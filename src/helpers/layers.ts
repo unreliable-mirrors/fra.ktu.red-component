@@ -43,7 +43,8 @@ export type ShaderType =
   | "drip"
   | "vhs"
   | "datamosh"
-  | "feedback";
+  | "feedback"
+  | "edges";
 export type ModulatorType = "lfo" | "random" | "ring" | "compressor";
 
 export const AVAILABLE_LAYERS: LayerType[] = ["background", "video", "camera"];
@@ -92,6 +93,7 @@ export const AVAILABLE_SHADERS: ShaderType[] = [
   "vhs",
   "datamosh",
   "feedback",
+  "edges",
 ];
 export const AVAILABLE_MODULATORS: ModulatorType[] = [
   "lfo",
@@ -134,6 +136,7 @@ export const CATEGORIZED_SHADERS: Record<string, ShaderType[]> = {
     "onion_skin",
     "strobe",
     "vhs",
+    "edges",
   ],
   keying: ["chroma", "luma_key", "movement_extraction", "mask_to", "mask_from"],
 };

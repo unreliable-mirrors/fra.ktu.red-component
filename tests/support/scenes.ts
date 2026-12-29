@@ -43,6 +43,8 @@ const RED_AND_BLUE = asAddress(paintTwoColours([255, 0, 0], [0, 0, 255]));
 const BLUE_AND_RED = asAddress(paintTwoColours([0, 0, 255], [255, 0, 0]));
 /** They stay within what can be shown when their colours move. */
 const DULL_COLOURS = asAddress(paintTwoColours([150, 110, 110], [100, 115, 150]));
+/** The same brightness, as television counted it. */
+const RED_ON_GREEN = asAddress(paintTwoColours([230, 0, 0], [0, 117, 0]));
 const DISC = asAddress(paintDisc());
 const PIXELS_IN_TURN = asAddress(paintFineTexture(false));
 const PLACES = asAddress(paintPlaces());
@@ -433,6 +435,14 @@ export const REFERENCE_SCENES: Record<string, SceneRequest> = {
     { ...RED_AND_BLUE_SWAPPED, threshold1: 0.4, threshold2: 0.4, softness: 0.4 },
     COLOURS,
   ),
+  "edges-soft": sceneOf("edges", { soft: true, thickness: 8, pictureColors: true }),
+  "edges-thick": sceneOf("edges", { thickness: 12, color: "#0fff8b", background: "picture" }),
+  "edges-smooth": sceneOf("edges", {
+    smoothing: 12,
+    pictureColors: true,
+    background: "colour",
+    backgroundColor: "#0f0f4b",
+  }),
   "strobe-colour": sceneOf("strobe", { color: "#ff0fc3", redDryWet: 0.7 }),
   "strobe-negative": sceneOf("strobe", { mode: "negative" }),
   "strobe-transparent": sceneOf("strobe", {
@@ -569,6 +579,12 @@ export const OTHER_VALUES: Record<string, [type: string, fields: object]> = {
   "drip, the dark parts": ["drip", { meltDark: true, length: 40 }],
   "kaleidoscope, turned": ["kaleidoscope", { segments: 3, angle: 77, zoom: 1.7 }],
   "vhs, strong": ["vhs", { colourBleed: 2, wobble: 1, noise: 1, softness: 1, trackingSize: 0.5 }],
+  "edges, thick, over the picture": ["edges", { thickness: 9, background: "picture" }],
+  "edges, in the picture's colours, on another": [
+    "edges",
+    { pictureColors: true, background: "colour", backgroundColor: "#0f0f4b" },
+  ],
+  "edges, soft": ["edges", { soft: true, thickness: 6 }],
   "strobe, pink": ["strobe", { color: "#ff0fc3" }],
   "strobe, negative": ["strobe", { mode: "negative" }],
   "strobe, transparent": ["strobe", { mode: "transparent" }],
@@ -2204,6 +2220,72 @@ const drips: Record<string, SceneRequest> = {
 };
 
 /** On a layer of 150 x 100 pixels in the middle. */
+/** On a layer of 150 x 100 pixels in the middle, in one colour. */
+const edges = (
+  fields: object,
+  { modulators, shaders, ...layer }: any = {},
+): SceneRequest => ({
+  layers: [
+    { picture: FLAT_PICTURE, scale: 0.5, ...layer, shaders: [{ type: "edges", ...fields }] },
+  ],
+  modulators,
+  shaders,
+});
+const THICK = { thickness: 6 };
+/** Thickness and smoothing of lines around a disc. */
+export const RINGS: [thickness: number, smoothing: number][] = [
+  [1, 1],
+  [3, 3],
+  [7, 0],
+  [9, 3],
+  [30, 3],
+  [60, 8],
+];
+const edgesScenes: Record<string, SceneRequest> = {
+  ...Object.fromEntries(
+    RINGS.map(([thickness, smoothing]) => [
+      `edges, a ring of ${thickness} with ${smoothing}`,
+      sceneOf("edges", { thickness, smoothing }, DISC),
+    ]),
+  ),
+  "edges, one colour everywhere": sceneOf("edges", {}, FLAT_PICTURE),
+  "edges, one colour everywhere, blurred much": sceneOf("edges", { smoothing: 60, threshold: 0 }, FLAT_PICTURE),
+  "edges, one colour everywhere, soft": onLayer(sceneOf("edges", { soft: true, thickness: 30, threshold: 0 }, FLAT_PICTURE)),
+  "edges, larger than the scene": {
+    layers: [{ picture: FLAT_PICTURE, scale: 1.7, shaders: [{ type: "edges", thickness: 40 }] }],
+  },
+  "edges, red on a green that is as bright": sceneOf("edges", THICK, RED_ON_GREEN),
+  "edges, more alike than the threshold": sceneOf("edges", { threshold: 0.3 }, DULL_COLOURS),
+  "edges, an outline": edges(THICK),
+  "edges, an outline, half transparent": edges(THICK, { picture: HALF_TRANSPARENT_PICTURE }),
+  "edges, an outline, on the scene": onScene(edges(THICK)),
+  "edges, an outline, from a modulator": edges(
+    { thickness: 1, signaledFields: { thickness: "modulator.ring_1" } },
+    { modulators: [{ type: "ring", name: "ring_1", valueA: 6 }] },
+  ),
+  "edges, an outline, under a shader on the scene": edges(THICK, {
+    shaders: [{ type: "adjustment" }],
+  }),
+  "edges, an outline, on a colour": edges({
+    ...THICK,
+    background: "colour",
+    backgroundColor: "#0f0f4b",
+  }),
+  "edges, an outline in the picture's colours": edges({ ...THICK, pictureColors: true }),
+  "edges, moving": edges({ thickness: 9 }, { picture: TEST_PICTURE }),
+  "edges, moving, moved": edges(
+    { thickness: 9 },
+    { picture: TEST_PICTURE, panX: 0.5 + 21 / 300, panY: 0.5 - 30 / 200 },
+  ),
+  "edges without a thickness": sceneOf("edges", { thickness: 0 }),
+  "edges without a thickness, over the picture": sceneOf("edges", {
+    thickness: -5,
+    background: "picture",
+  }),
+  "edges with a threshold of 0": sceneOf("edges", { threshold: 0 }),
+  "edges with a threshold below 0": sceneOf("edges", { threshold: -1 }),
+};
+
 const vhs = (
   fields: object,
   { modulators, shaders, moments, time, before = [], ...layer }: any = {},
@@ -2287,6 +2369,7 @@ const vhsScenes: Record<string, SceneRequest> = {
 export const CHECK_SCENES: Record<string, SceneRequest> = {
   ...feedbacks,
   ...drips,
+  ...edgesScenes,
   ...vhsScenes,
   ...datamoshes,
   ...divided,

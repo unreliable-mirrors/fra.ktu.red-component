@@ -47,6 +47,7 @@ import {
   READ_ANOTHER_LAYER,
   RECOLOURS,
   REFERENCE_SCENES,
+  RINGS,
   SAME_DRAGS,
   SAME_FEEDBACKS,
   SAME_MOVEMENTS,
@@ -155,6 +156,7 @@ const REACH: Record<string, number> = {
   blur: 8,
   crosses: 10,
   drop_shadow: 18,
+  edges: 3,
   hnoise: 20,
   hsb_blur: 8,
   outer_glow: 21,
@@ -1730,6 +1732,111 @@ describe("outer_glow", () => {
       differing({ ...picture, pixels: onBlack }, screen, COLOUR_TOLERANCE),
     ).toBeLessThanOrEqual(PIXEL_TOLERANCE);
     addsNoLight("outer_glow-full");
+  });
+});
+
+describe("edges", () => {
+  const most = ({ pixels }: Picture) => pixels.reduce((a, b) => Math.max(a, b), 0);
+
+  for (const [thickness, smoothing] of RINGS) {
+    test(`a line of ${thickness} is smooth, and as thick everywhere, with a smoothing of ${smoothing}`, () => {
+      const picture = draw(`edges, a ring of ${thickness} with ${smoothing}`);
+      let furthest = 0;
+      for (let y = 0; y < picture.height; y++) {
+        for (let x = 0; x < picture.width; x++) {
+          const fromLine = Math.abs(Math.hypot(x + 0.5 - 150, y + 0.5 - 100) - 50);
+          const covered = Math.min(Math.max(thickness / 2 + 0.5 - fromLine, 0), 1);
+          furthest = Math.max(furthest, Math.abs(alphaAt(picture, x, y) / 255 - covered));
+        }
+      }
+      // The disc has steps, as it is made of whole pixels, and blurring pulls its edge inwards a little.
+      expect(furthest).toBeLessThan(smoothing < 1 || smoothing > 4 ? 0.8 : 0.6);
+    });
+  }
+
+  for (const how of ["", ", blurred much", ", soft"]) {
+    test(`the end of the scene is no edge${how}`, () => {
+      expect(most(draw(`edges, one colour everywhere${how}`))).toBe(0);
+    });
+  }
+
+  test("nor is there one when a layer is larger than the scene", () => {
+    expect(most(draw("edges, larger than the scene"))).toBe(0);
+  });
+
+  test("there is one between two colours that are as bright", () => {
+    const picture = draw("edges, red on a green that is as bright");
+    for (const y of [0, 100, 199]) {
+      for (const x of [147, 148, 151, 152]) expect(alphaAt(picture, x, y)).toBe(255);
+      for (const x of [145, 154]) expect(alphaAt(picture, x, y)).toBe(0);
+    }
+  });
+
+  test("and none between two that are more alike than the threshold", () => {
+    expect(most(draw("edges, more alike than the threshold"))).toBe(0);
+  });
+
+  test("the outline of a layer is an edge, on both sides of its end", () => {
+    const picture = draw("edges, an outline");
+    for (const x of [72, 73, 76, 77, 222, 223, 226, 227]) expect(alphaAt(picture, x, 100)).toBe(255);
+    for (const x of [70, 79, 100, 220, 229]) expect(alphaAt(picture, x, 100)).toBe(0);
+    for (const y of [47, 48, 51, 52, 147, 148, 151, 152]) expect(alphaAt(picture, 150, y)).toBe(255);
+    for (const y of [45, 54, 145, 154]) expect(alphaAt(picture, 150, y)).toBe(0);
+  });
+
+  test("the line is as transparent as the picture", () => {
+    const [whole, half] = [draw("edges, an outline"), draw("edges, an outline, half transparent")];
+    const expected = {
+      ...whole,
+      pixels: whole.pixels.map((value) => Math.round((value * 128) / 255)),
+    };
+    expect(differing(expected, half, 2 * ROUNDING)).toBe(0);
+  });
+
+  for (const how of ["on the scene", "from a modulator", "under a shader on the scene"]) {
+    test(`looks the same ${how}`, () => {
+      const drawn = draw(`edges, an outline, ${how}`);
+      expect(differing(draw("edges, an outline"), drawn, ROUNDING)).toBe(0);
+    });
+  }
+
+  test("a colour behind the lines is only where the layer is", () => {
+    const picture = draw("edges, an outline, on a colour");
+    const at = (x: number, y: number) => [...picture.pixels.slice((y * WIDTH + x) * 4, (y * WIDTH + x + 1) * 4)];
+    expect(at(150, 100)).toEqual([15, 15, 75, 255]);
+    expect(at(60, 100)).toEqual([0, 0, 0, 0]);
+    expect(at(73, 100)).toEqual([255, 15, 195, 255]);
+  });
+
+  test("in the colours of the picture, a line has them outside the shape too", () => {
+    const { pixels } = draw("edges, an outline in the picture's colours");
+    for (const x of [73, 76]) {
+      [200, 60, 120, 255].forEach((value, channel) => {
+        expect(Math.abs(pixels[(100 * WIDTH + x) * 4 + channel]! - value)).toBeLessThanOrEqual(ROUNDING);
+      });
+    }
+  });
+
+  test("moves with its layer", () => {
+    const [still, moved] = [draw("edges, moving"), draw("edges, moving, moved")];
+    let count = 0;
+    for (let y = 40; y < 160; y++) {
+      for (let x = 60; x < 240; x++) {
+        const difference = alphaAt(still, x, y) - alphaAt(moved, x + 21, y - 30);
+        count += Number(Math.abs(difference) > 8);
+      }
+    }
+    expect(count).toBeLessThanOrEqual(PIXEL_TOLERANCE);
+  });
+
+  test("without a thickness only the background is left", () => {
+    expect(most(draw("edges without a thickness"))).toBe(0);
+    expect(differing(original, draw("edges without a thickness, over the picture"), 0)).toBe(0);
+  });
+
+  test("a threshold below 0 counts as 0", () => {
+    const none = draw("edges with a threshold of 0");
+    expect(differing(none, draw("edges with a threshold below 0"), 0)).toBe(0);
   });
 });
 

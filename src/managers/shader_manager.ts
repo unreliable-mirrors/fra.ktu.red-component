@@ -176,6 +176,10 @@ import {
   FeedbackShader,
   type FeedbackShaderState,
 } from "../layers/shaders/feedback/feedback_shader.js";
+import {
+  EdgesShader,
+  type EdgesShaderState,
+} from "../layers/shaders/edges/edges_shader.js";
 
 export const subscribeToShaderUpdates = (sceneStateId: string) => {
   DataStore.getInstance().setStore(
@@ -516,6 +520,13 @@ export const subscribeToShaderUpdates = (sceneStateId: string) => {
               shaderInstance = new FeedbackShader(
                 sceneStateId,
                 shader as FeedbackShaderState,
+                sceneStateId + ".shaders",
+              );
+              break;
+            case "edges":
+              shaderInstance = new EdgesShader(
+                sceneStateId,
+                shader as EdgesShaderState,
                 sceneStateId + ".shaders",
               );
               break;

@@ -45,6 +45,7 @@ const FIRST_FIELDS: Record<string, string> = {
   vhs: `${SHADER} colourBleed wobble trackingSize trackingSpeed noise softness`,
   datamosh: `${SHADER} blockSize strength healing threshold`,
   feedback: `${SHADER} zoom turn shiftX shiftY panX panY amount hueShift front through`,
+  edges: `${SHADER} threshold smoothing thickness color pictureColors background backgroundColor soft`,
   hlines: `${SHADER} distance thickness`,
   hnoise: `${SHADER} noiseSize lineThickness strength negative`,
   hsb_blur: `${SHADER} hueRadius saturationRadius lightnessRadius ignoreAlpha`,
