@@ -61,6 +61,7 @@ import {
   STROKES,
   strobeName,
   VHS_PARTS,
+  XEROX_TURNS,
 } from "./support/scenes.ts";
 
 const PICTURES = resolve(import.meta.dir, "pictures");
@@ -2118,6 +2119,106 @@ describe("vhs", () => {
       expect(last).toBeGreaterThan(Math.min(top + 30, 197));
     }
     expect(start[0]).toBeGreaterThan(100);
+  });
+});
+
+describe("xerox", () => {
+  const brightness = (picture: Picture): number =>
+    picture.pixels.reduce((sum, value, i) => sum + (i % 4 === 3 ? 0 : value), 0) /
+    (picture.width * picture.height * 3);
+
+  test("without a generation it is a clean grey copy", () => {
+    const { pixels } = original;
+    const grey = {
+      ...original,
+      pixels: pixels.map((_, i) => {
+        const [red, green, blue, alpha] = pixels.subarray(i - (i % 4), i - (i % 4) + 4);
+        return i % 4 === 3 ? alpha! : Math.round(0.299 * red! + 0.587 * green! + 0.114 * blue!);
+      }),
+    };
+    expect(differing(grey, draw("xerox, a clean grey copy"), ROUNDING)).toBe(0);
+  });
+
+  test("below 0 is as 0", () => {
+    expect(differing(draw("xerox, all at 0"), draw("xerox, all below 0"), 0)).toBe(0);
+  });
+
+  test("with each generation fewer greys are left", () => {
+    const greys = ["once", "five times", "fifteen times"].map((times) => {
+      const { pixels } = draw(`xerox, copied ${times}`);
+      return pixels.filter((value, i) => i % 4 === 0 && value > 40 && value < 215).length;
+    });
+    expect(greys[1]!).toBeLessThan(greys[0]! / 2);
+    expect(greys[2]!).toBeLessThan(greys[1]!);
+  });
+
+  test("more exposure burns out more", () => {
+    const [dark, normal, light] = ["xerox, too dark", "xerox", "xerox, too light"].map((name) =>
+      brightness(draw(name)),
+    );
+    expect(normal! - dark!).toBeGreaterThan(5);
+    expect(light! - normal!).toBeGreaterThan(5);
+  });
+
+  test("the drag moves what is on the paper, and the paper stays where the layer is", () => {
+    const [still, dragged] = [draw("xerox, not dragged"), draw("xerox, dragged")];
+    expect(differing(still, dragged, 100)).toBeGreaterThan(1000);
+    const alphas = ({ pixels, ...rest }: Picture) => ({
+      ...rest,
+      pixels: pixels.map((value, i) => (i % 4 === 3 ? value : 0)),
+    });
+    expect(differing(alphas(still), alphas(dragged), 0)).toBe(0);
+    expect(differing(dragged, draw("xerox, dragged, by a modulator"), 0)).toBe(0);
+  });
+
+  test("moves with its layer", () => {
+    const [still, moved] = [draw("xerox, dragged"), draw("xerox, dragged, moved")];
+    let count = 0;
+    for (let y = 50; y < 150; y++) {
+      for (let x = 75; x < 225; x++) {
+        const difference =
+          still.pixels[(y * still.width + x) * 4]! -
+          moved.pixels[((y - 30) * still.width + x + 21) * 4]!;
+        count += Number(Math.abs(difference) > ROUNDING);
+      }
+    }
+    // The blurred picture is rounded elsewhere, and a hair more or less decides between black and white.
+    expect(count).toBeLessThanOrEqual(PIXEL_TOLERANCE);
+  });
+
+  test("on transparent paper there is only the ink", () => {
+    const [ink, page] = [draw("xerox, black ink on nothing"), draw("xerox, black ink on white")];
+    const onPaper = {
+      ...page,
+      pixels: page.pixels.map((alpha, i) =>
+        i % 4 === 3 ? alpha : page.pixels[i - (i % 4) + 3]! - ink.pixels[i - (i % 4) + 3]!,
+      ),
+    };
+    expect(differing(onPaper, page, ROUNDING)).toBe(0);
+  });
+
+  test("a white page has the colour of the paper", () => {
+    const { pixels } = draw("xerox, a white page");
+    const wrong = pixels.filter((value, i) => value !== [255, 233, 192, 255][i % 4]);
+    expect(wrong).toHaveLength(0);
+  });
+
+  test("the dirt stays, unless there is new dirt, by the time of the scene", () => {
+    const still = draw("xerox, black ink on white");
+    expect(differing(still, draw("xerox, still, later"), 0)).toBe(0);
+    expect(differing(still, draw("xerox, that begins with another number"), 100)).toBeGreaterThan(100);
+    const second = draw("xerox, new dirt at 0.25");
+    expect(differing(second, draw("xerox, new dirt a little later"), 0)).toBe(0);
+    expect(differing(second, draw("xerox, new dirt after other times"), 0)).toBe(0);
+  });
+
+  test("new dirt changes much, but not how bright the picture is", () => {
+    const pictures = XEROX_TURNS.map((time) => draw(`xerox, new dirt at ${time}`));
+    const average = pictures.reduce((sum, one) => sum + brightness(one), 0) / pictures.length;
+    pictures.forEach((picture, i) => {
+      expect(Math.abs(brightness(picture) - average)).toBeLessThan(2);
+      if (i > 0) expect(differing(picture, pictures[i - 1]!, 100)).toBeGreaterThan(1000);
+    });
   });
 });
 

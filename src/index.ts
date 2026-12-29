@@ -59,6 +59,7 @@ export type { DualRecolourShaderState } from "./layers/shaders/dual_recolour/dua
 export type { KaleidoscopeShaderState } from "./layers/shaders/kaleidoscope/kaleidoscope_shader.js";
 export type { OuterGlowShaderState } from "./layers/shaders/outer_glow/outer_glow_shader.js";
 export type { DripShaderState } from "./layers/shaders/drip/drip_shader.js";
+export type { XeroxShaderState } from "./layers/shaders/xerox/xerox_shader.js";
 export type { VhsShaderState } from "./layers/shaders/vhs/vhs_shader.js";
 export type { DatamoshShaderState } from "./layers/shaders/datamosh/datamosh_shader.js";
 export type { FeedbackShaderState } from "./layers/shaders/feedback/feedback_shader.js";
@@ -104,6 +105,7 @@ export { DualRecolourShader } from "./layers/shaders/dual_recolour/dual_recolour
 export { KaleidoscopeShader } from "./layers/shaders/kaleidoscope/kaleidoscope_shader.js";
 export { OuterGlowShader } from "./layers/shaders/outer_glow/outer_glow_shader.js";
 export { DripShader } from "./layers/shaders/drip/drip_shader.js";
+export { XeroxShader } from "./layers/shaders/xerox/xerox_shader.js";
 export { VhsShader } from "./layers/shaders/vhs/vhs_shader.js";
 export { DatamoshShader } from "./layers/shaders/datamosh/datamosh_shader.js";
 export { FeedbackShader } from "./layers/shaders/feedback/feedback_shader.js";

@@ -137,6 +137,10 @@ import {
   type MovementExtractionShaderState,
 } from "../layers/shaders/movement_extraction/movement_extraction_shader.js";
 import {
+  XeroxShader,
+  type XeroxShaderState,
+} from "../layers/shaders/xerox/xerox_shader.js";
+import {
   VhsShader,
   type VhsShaderState,
 } from "../layers/shaders/vhs/vhs_shader.js";
@@ -499,6 +503,13 @@ export const subscribeToShaderUpdates = (sceneStateId: string) => {
               shaderInstance = new DripShader(
                 sceneStateId,
                 shader as DripShaderState,
+                sceneStateId + ".shaders",
+              );
+              break;
+            case "xerox":
+              shaderInstance = new XeroxShader(
+                sceneStateId,
+                shader as XeroxShaderState,
                 sceneStateId + ".shaders",
               );
               break;

@@ -46,6 +46,7 @@ const FIRST_FIELDS: Record<string, string> = {
   datamosh: `${SHADER} blockSize strength healing threshold`,
   feedback: `${SHADER} zoom turn shiftX shiftY panX panY amount hueShift front through`,
   edges: `${SHADER} threshold smoothing thickness color pictureColors background backgroundColor soft`,
+  xerox: `${SHADER} generations exposure drag toner dirt paperColor inkColor transparentPaper newDirt`,
   hlines: `${SHADER} distance thickness`,
   hnoise: `${SHADER} noiseSize lineThickness strength negative`,
   hsb_blur: `${SHADER} hueRadius saturationRadius lightnessRadius ignoreAlpha`,

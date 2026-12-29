@@ -45,6 +45,7 @@ const BLUE_AND_RED = asAddress(paintTwoColours([0, 0, 255], [255, 0, 0]));
 const DULL_COLOURS = asAddress(paintTwoColours([150, 110, 110], [100, 115, 150]));
 /** The same brightness, as television counted it. */
 const RED_ON_GREEN = asAddress(paintTwoColours([230, 0, 0], [0, 117, 0]));
+const WHITE_PICTURE = asAddress(paintTwoColours([255, 255, 255], [255, 255, 255]));
 const DISC = asAddress(paintDisc());
 const PIXELS_IN_TURN = asAddress(paintFineTexture(false));
 const PLACES = asAddress(paintPlaces());
@@ -487,6 +488,19 @@ export const REFERENCE_SCENES: Record<string, SceneRequest> = {
     ],
     time: 0.7,
   },
+  "xerox-dragged": {
+    layers: [
+      {
+        picture: TEST_PICTURE,
+        scale: 0.8,
+        shaders: [
+          { type: "xerox", generations: 8.5, drag: 1, toner: 0.6, dirt: 1, paperColor: "#ffe9c0", inkColor: "#3a0a5e", newDirt: 6 },
+        ],
+      },
+    ],
+    time: 0.7,
+  },
+  "xerox-transparent": sceneOf("xerox", { generations: 2, exposure: 0.35, transparentPaper: true, inkColor: "#ff0fc3" }),
   "vhs-bleed": sceneOf("vhs", { ...NEW_TAPE, colourBleed: 3 }),
   "outer_glow-full": sceneOf("outer_glow", {
     size: 8,
@@ -578,6 +592,7 @@ export const OTHER_VALUES: Record<string, [type: string, fields: object]> = {
   "moire, displace": ["moire", { mode: "displace" }],
   "drip, the dark parts": ["drip", { meltDark: true, length: 40 }],
   "kaleidoscope, turned": ["kaleidoscope", { segments: 3, angle: 77, zoom: 1.7 }],
+  "xerox, transparent paper": ["xerox", { transparentPaper: true, inkColor: "#ff0fc3", drag: 1 }],
   "vhs, strong": ["vhs", { colourBleed: 2, wobble: 1, noise: 1, softness: 1, trackingSize: 0.5 }],
   "edges, thick, over the picture": ["edges", { thickness: 9, background: "picture" }],
   "edges, in the picture's colours, on another": [
@@ -694,6 +709,8 @@ export const GRIDS: Record<string, object> = {
   primary_dithering: { pixelSize: 10 },
   scramble: {},
   vhs: { ...NEW_TAPE, noise: 1 },
+  // Without a generation, only its own pixel counts.
+  xerox: { generations: 0, drag: 0, toner: 1 },
   vlines: { distance: 10, thickness: 3 },
 };
 
@@ -2366,7 +2383,61 @@ const vhsScenes: Record<string, SceneRequest> = {
   "vhs, the band stands still": band(0, 7.3),
 };
 
+/** On a layer of 150 x 100 pixels in the middle. */
+const xerox = (fields: object, { time, moments, seed, modulators, ...layer }: any = {}): SceneRequest => ({
+  layers: [{ picture: TEST_PICTURE, scale: 0.5, ...layer, shaders: [{ type: "xerox", ...fields }] }],
+  time,
+  moments,
+  seed,
+  modulators,
+});
+const CLEAN = { drag: 0, toner: 0, dirt: 0 };
+const NEW_FOUR_TIMES = { newDirt: 4, dirt: 1 };
+/** Some are other in each turn, and the brightness must stay. */
+export const XEROX_TURNS = [0, 0.25, 0.5, 0.75, 1, 1.25];
+const xeroxes: Record<string, SceneRequest> = {
+  "xerox, a clean grey copy": sceneOf("xerox", { ...CLEAN, generations: 0 }),
+  "xerox, all at 0": sceneOf("xerox", { ...CLEAN, generations: 0, exposure: 0 }),
+  "xerox, all below 0": sceneOf("xerox", {
+    generations: -3,
+    exposure: -1,
+    drag: -1,
+    toner: -1,
+    dirt: -1,
+    newDirt: -5,
+  }),
+  "xerox, copied once": sceneOf("xerox", { ...CLEAN, generations: 1 }, COLOURS),
+  "xerox, copied five times": sceneOf("xerox", { ...CLEAN, generations: 5 }, COLOURS),
+  "xerox, copied fifteen times": sceneOf("xerox", { ...CLEAN, generations: 15 }, COLOURS),
+  "xerox, too dark": sceneOf("xerox", { exposure: 0.2 }),
+  "xerox, too light": sceneOf("xerox", { exposure: 0.8 }),
+  "xerox, not dragged": xerox({ drag: 0 }),
+  "xerox, dragged": xerox({ drag: 1 }),
+  "xerox, dragged, moved": xerox({ drag: 1 }, { panX: 0.5 + 21 / 300, panY: 0.5 - 30 / 200 }),
+  "xerox, dragged, by a modulator": xerox(
+    { signaledFields: { drag: "modulator.ring_1" } },
+    { modulators: [{ type: "ring", name: "ring_1", valueA: 1 }] },
+  ),
+  "xerox, black ink on nothing": xerox({ transparentPaper: true }),
+  "xerox, black ink on white": xerox({}),
+  "xerox, a white page": sceneOf("xerox", { ...CLEAN, paperColor: "#ffe9c0" }, WHITE_PICTURE),
+  "xerox, still, later": xerox({}, { time: 3.3 }),
+  "xerox, that begins with another number": xerox({}, { seed: 0.7 }),
+  ...Object.fromEntries(
+    XEROX_TURNS.map((time) => [
+      `xerox, new dirt at ${time}`,
+      { ...sceneOf("xerox", NEW_FOUR_TIMES), time },
+    ]),
+  ),
+  "xerox, new dirt a little later": { ...sceneOf("xerox", NEW_FOUR_TIMES), time: 0.45 },
+  "xerox, new dirt after other times": {
+    ...sceneOf("xerox", NEW_FOUR_TIMES),
+    moments: [{ time: 2 }, { time: 80 }, { time: 7.6 }],
+  },
+};
+
 export const CHECK_SCENES: Record<string, SceneRequest> = {
+  ...xeroxes,
   ...feedbacks,
   ...drips,
   ...edgesScenes,

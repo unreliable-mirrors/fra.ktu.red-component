@@ -150,6 +150,10 @@ import {
   type MovementExtractionShaderState,
 } from "../shaders/movement_extraction/movement_extraction_shader.js";
 import {
+  XeroxShader,
+  type XeroxShaderState,
+} from "../shaders/xerox/xerox_shader.js";
+import {
   VhsShader,
   type VhsShaderState,
 } from "../shaders/vhs/vhs_shader.js";
@@ -517,6 +521,13 @@ export abstract class DisplayLayer extends BaseLayer {
             layer = new DripShader(
               this.sceneStateId,
               shader as DripShaderState,
+              this.sceneStateId + ".layers.!" + this._state.id + ".shaders",
+            );
+            break;
+          case "xerox":
+            layer = new XeroxShader(
+              this.sceneStateId,
+              shader as XeroxShaderState,
               this.sceneStateId + ".layers.!" + this._state.id + ".shaders",
             );
             break;

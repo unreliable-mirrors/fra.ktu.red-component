@@ -56,7 +56,7 @@ bun run check:card amd   # or nvidia, intel, or default for the one that the bro
 ### Places in a shader
 
 A shader gets a picture of only the visible part of its layer, with room around it when an Outer Stroke, a
-Drop Shadow, an Outer Glow, an Anaglyph, a Drip, a VHS, Edges or a Blur or HSB Blur needs that. They ask for it through `padding`, and `helpers/room.ts` counts it for the shaders on the scene.
+Drop Shadow, an Outer Glow, an Anaglyph, a Drip, a VHS, Edges, a Xerox or a Blur or HSB Blur needs that. They ask for it through `padding`, and `helpers/room.ts` counts it for the shaders on the scene.
 `place.frag`, which is in front of every shader too, has what stays in place all the same:
 
 - `pixelAt(vTextureCoord)` is the pixel counted from the corner of the layer, or of the scene for a shader on the scene.
@@ -102,7 +102,7 @@ four channels of a pixel, see `movement.frag`, as not every graphics card can dr
 
 `randomAt(place)` in `noise.frag` gives three random numbers for a pixel, a cell or a line, and others whenever `uTime`
 changes. For noise that moves, `randomAt(place, moment)` gives others in each `moment`, a whole number that comes from the
-scene's time, so that the preview and every export show the same: see VHS. A shader that needs it puts it before its own
+scene's time, so that the preview and every export show the same: see VHS and Xerox. A shader that needs it puts it before its own
 code (`noise + fragment`, see Montecarlo), and then writes to `finalColor` instead of `gl_FragColor`.
 
 ### Colours in a shader
