@@ -4,16 +4,22 @@ in vec2 vTextureCoord;
 uniform sampler2D uTexture;
 
 uniform float uPixelSize;
+/** The middles of the first and the last pixel that the copies come from, across. */
+uniform vec2 uCopied;
 uniform vec4 uDryWet;
 
-void main(){
-    vec2 pixelCoord = pixelAt(vTextureCoord);
+/** What is so many pixels to the right. */
+vec4 beside(float distance) {
+    vec2 coord = middleOfPixel(vTextureCoord) + vec2(distance, 0.0);
+    return texture(uTexture, vec2(clamp(coord.x, uCopied.x, uCopied.y), coord.y) * uInputSize.zw);
+}
 
-    vec4 oTex = texture2D(uTexture, vTextureCoord);
-    vec4 texR = texture2D(uTexture, coordOf(pixelCoord + vec2(uPixelSize, 0)));
-    vec4 texL = texture2D(uTexture, coordOf(pixelCoord - vec2(uPixelSize, 0)));
-    // Beside an edge there is colour where the picture itself is transparent.
-    vec4 tex = opaqueEnough(vec4(texL.r, texR.g, texR.b, oTex.a));
+void main(){
+    vec4 oTex = texture(uTexture, vTextureCoord);
+    vec4 red = beside(-uPixelSize);
+    vec4 cyan = beside(uPixelSize);
+    // It is there wherever one of the copies is. Alpha is that of the more opaque one, so half transparent stays half.
+    vec4 tex = vec4(red.r, cyan.gb, max(red.a, cyan.a));
 
     //DRY/WET
     gl_FragColor = dryWet(oTex, tex, uDryWet);

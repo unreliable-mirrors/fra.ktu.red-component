@@ -254,6 +254,17 @@ export const REFERENCE_SCENES: Record<string, SceneRequest> = {
     lineThickness: 4,
     strength: 0.5,
   }),
+  "anaglyph-negative": sceneOf("anaglyph", { pixelSize: -10 }),
+  "anaglyph-transparent": {
+    layers: [
+      { picture: FLAT_PICTURE, scale: 0.75, panX: 0.4 },
+      {
+        picture: HALF_TRANSPARENT_COLOURS,
+        scale: 0.6,
+        shaders: [{ type: "anaglyph", pixelSize: 15 }],
+      },
+    ],
+  },
   "layer-anchor": {
     layers: [
       {
@@ -526,7 +537,6 @@ const small = (type: string, fields: object): SceneRequest => ({
 
 /** What these make of one colour is that same colour, also at the edges, whatever they read around a pixel. */
 export const KEEP_ONE_COLOUR: Record<string, object> = {
-  anaglyph: { pixelSize: 10 },
   antialias: {},
   blur: { radius: 10 },
   crosses: { gridSize: 37, crossSize: 40, lineThickness: 80 },
@@ -763,6 +773,19 @@ const dropShadow = (
   before: ShaderRequest[] = [],
 ): SceneRequest => ({
   layers: [{ picture, ...layer, shaders: [...before, { ...SHADOW, ...fields }] }],
+});
+
+/** With a picture as large as the scene, unless `layer` says otherwise. */
+const anaglyph = (
+  picture: string,
+  layer: object = {},
+  pixelSize = 20,
+  before: ShaderRequest[] = [],
+  after: ShaderRequest[] = [],
+): SceneRequest => ({
+  layers: [
+    { picture, ...layer, shaders: [...before, { type: "anaglyph", pixelSize }, ...after] },
+  ],
 });
 
 /** How far the shadow of these falls to the right and down. */
@@ -1817,6 +1840,58 @@ export const CHECK_SCENES: Record<string, SceneRequest> = {
     Object.entries(SHADOW_PLACES).map(([name, [, , fields]]) => [
       `drop_shadow that falls ${name}`,
       dropShadow(RECTANGLE, {}, fields),
+    ]),
+  ),
+  "anaglyph of a rectangle": anaglyph(RECTANGLE),
+  "anaglyph of a rectangle, with a size below 0": anaglyph(RECTANGLE, {}, -20),
+  "anaglyph of a small layer": anaglyph(FLAT_PICTURE, { scale: 0.5 }),
+  "anaglyph of a small layer, with a size below 0": anaglyph(
+    FLAT_PICTURE,
+    { scale: 0.5 },
+    -20,
+  ),
+  "anaglyph of a small layer, on the scene": {
+    layers: [SMALL_FLAT],
+    shaders: [{ type: "anaglyph", pixelSize: 20 }],
+  },
+  "anaglyph of a small layer, on the scene, with a size below 0": {
+    layers: [SMALL_FLAT],
+    shaders: [{ type: "anaglyph", pixelSize: -20 }],
+  },
+  "anaglyph of a small layer, under a shader on the scene": {
+    ...anaglyph(FLAT_PICTURE, { scale: 0.5 }),
+    shaders: [{ type: "adjustment" }],
+  },
+  "anaglyph of a small layer, between other shaders": anaglyph(
+    FLAT_PICTURE,
+    { scale: 0.5 },
+    20,
+    [{ type: "outer_glow", size: 30, strength: 0 }],
+    [ROOM],
+  ),
+  "anaglyph of a small layer, from a modulator": {
+    layers: [
+      {
+        ...SMALL_FLAT,
+        shaders: [{ type: "anaglyph", signaledFields: { pixelSize: "modulator.ring_1" } }],
+      },
+    ],
+    opened: true,
+    modulators: [{ type: "ring", name: "ring_1", valueA: -20 }],
+  },
+  "anaglyph of a half transparent colour": anaglyph(HALF_TRANSPARENT_PICTURE, {
+    scale: 0.5,
+  }),
+  "anaglyph without a size": anaglyph(TEST_PICTURE, {}, 0),
+  ...Object.fromEntries(
+    [20, -20].flatMap((size) => [
+      [`anaglyph of places, ${size}`, anaglyph(PLACES, {}, size)],
+      [
+        `anaglyph of places on the scene, ${size}`,
+        { layers: [{ picture: PLACES }], shaders: [{ type: "anaglyph", pixelSize: size }] },
+      ],
+      // Its left 60 pixels are outside, and nothing is on the right.
+      [`anaglyph of places, partly outside, ${size}`, anaglyph(PLACES, { panX: 0.3 }, size)],
     ]),
   ),
   "drop_shadow of a small layer": dropShadow(FLAT_PICTURE, { scale: 0.5 }, FAR_SHADOW),

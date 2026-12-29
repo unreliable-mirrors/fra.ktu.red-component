@@ -40,7 +40,7 @@ const CORNER = new Sprite();
 const cornerMatrix = new Matrix();
 const drawnBounds = new Bounds();
 /** The place of a layer is worked out with small errors, and one on a whole pixel must not count as just before it. */
-const ROUNDING = 0.001;
+export const ROUNDING = 0.001;
 
 export abstract class ShaderLayer extends BaseLayer {
   declare _state: ShaderLayerState;

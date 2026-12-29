@@ -770,6 +770,121 @@ describe("moire", () => {
   }
 });
 
+describe("anaglyph", () => {
+  const COLOUR = [200, 60, 120];
+  const [WHITE, SMALL] = [
+    { colour: [255, 255, 255], left: 100, top: 60, right: 200, bottom: 140 },
+    { colour: COLOUR, left: 75, top: 50, right: 225, bottom: 150 },
+  ];
+
+  /** How many pixels aren't red from `size` to the left and the rest from `size` to the right, each where it is. */
+  const wrong = (
+    name: string,
+    colourAt: (x: number, y: number) => number[] | undefined,
+    size: number,
+    alpha = 255,
+  ): number => {
+    const { width, height, pixels } = draw(name);
+    let count = 0;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const [red, cyan] = [colourAt(x - size, y), colourAt(x + size, y)];
+        const expected = [
+          red?.[0] ?? 0,
+          cyan?.[1] ?? 0,
+          cyan?.[2] ?? 0,
+          red || cyan ? 255 : 0,
+        ];
+        const i = (y * width + x) * 4;
+        count += Number(
+          expected.some(
+            (value, channel) =>
+              Math.abs(pixels[i + channel]! - (value * alpha) / 255) > ROUNDING,
+          ),
+        );
+      }
+    }
+    return count;
+  };
+  const inside =
+    ({ colour, left, top, right, bottom }: typeof WHITE) =>
+    (x: number, y: number) =>
+      x >= left && x < right && y >= top && y < bottom ? colour : undefined;
+
+  for (const [name, size] of [
+    ["", 20],
+    [", with a size below 0", -20],
+  ] as const) {
+    test(`is wherever a copy is, and nowhere else${name}`, () => {
+      expect(wrong(`anaglyph of a rectangle${name}`, inside(WHITE), size)).toBe(0);
+    });
+
+    test(`goes past the edges of its layer${name}`, () => {
+      expect(wrong(`anaglyph of a small layer${name}`, inside(SMALL), size)).toBe(0);
+      expect(
+        wrong(`anaglyph of a small layer, on the scene${name}`, inside(SMALL), size),
+      ).toBe(0);
+    });
+  }
+
+  for (const [how, size] of [
+    ["under a shader on the scene", 20],
+    ["between other shaders", 20],
+    ["from a modulator", -20],
+  ] as const) {
+    test(`isn't cut off ${how}`, () => {
+      expect(wrong(`anaglyph of a small layer, ${how}`, inside(SMALL), size)).toBe(0);
+    });
+  }
+
+  test("leaves what is half transparent as it is, also where only one copy is", () => {
+    const name = "anaglyph of a half transparent colour";
+    expect(wrong(name, inside(SMALL), 20, 128)).toBe(0);
+    addsNoLight(name);
+  });
+
+  test("changes nothing without a size", () => {
+    expect(differing(original, draw("anaglyph without a size"), 0)).toBe(0);
+  });
+
+  /** As `paintPlaces` has it. */
+  const placeAt = (x: number, y: number) => [
+    (255 * (x + 0.5)) / original.width,
+    (255 * (y + 0.5)) / original.height,
+    128,
+  ];
+  const within = (x: number) => Math.max(0, Math.min(original.width - 1, x));
+
+  for (const size of [20, -20]) {
+    test(`the edges go on where the picture ends with the scene: ${size}`, () => {
+      for (const on of ["", " on the scene"]) {
+        expect(
+          wrong(`anaglyph of places${on}, ${size}`, (x, y) => placeAt(within(x), y), size),
+        ).toBe(0);
+      }
+    });
+
+    test(`the copies of what is outside the scene reach into it: ${size}`, () => {
+      expect(
+        wrong(
+          `anaglyph of places, partly outside, ${size}`,
+          (x, y) => (x + 60 < original.width ? placeAt(x + 60, y) : undefined),
+          size,
+        ),
+      ).toBe(0);
+    });
+  }
+
+  test("shows on the screen as it is exported, over another layer", () => {
+    const { picture, screen } = drawings["anaglyph-transparent"]!;
+    const onBlack = picture.pixels.map((value, i) => (i % 4 === 3 ? 255 : value));
+    expect(
+      differing({ ...picture, pixels: onBlack }, screen, COLOUR_TOLERANCE),
+    ).toBeLessThanOrEqual(PIXEL_TOLERANCE);
+    addsNoLight("anaglyph-transparent");
+  });
+});
+
 describe("drop_shadow", () => {
   type Rectangle = [left: number, top: number, right: number, bottom: number];
   const RECTANGLE: Rectangle = [100, 60, 200, 140];
