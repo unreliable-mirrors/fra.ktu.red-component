@@ -152,6 +152,24 @@ export abstract class ShaderLayer extends BaseLayer {
     return bounds;
   }
 
+  /** Puts the middle of what the shader is on, as a place in the scene, into `middle`. */
+  protected getMiddle(middle: Point): void {
+    const layer = this.getOwnLayer();
+    if (!layer) {
+      const { canvas } = DataStore.getInstance().getStore(
+        "application",
+      ) as Application;
+      middle.set(canvas.width / 2, canvas.height / 2);
+      return;
+    }
+    const { anchor, texture, worldTransform } = layer.mainSprite;
+    middle.set(
+      (0.5 - anchor.x) * texture.orig.width,
+      (0.5 - anchor.y) * texture.orig.height,
+    );
+    worldTransform.apply(middle, middle);
+  }
+
   /** Finds out where in the picture that it gets the layer or the scene is. */
   protected place(filterManager: FilterSystem, input: Texture): void {
     const { tx, ty } = filterManager.calculateSpriteMatrix(

@@ -4,8 +4,10 @@ import {
   type Point,
   type Texture,
   TexturePool,
+  TexturePoolClass,
   type TextureSource,
   UniformGroup,
+  type WebGLRenderer,
 } from "pixi.js";
 import blurring from "./blurring.frag?raw";
 import fragment from "./blurred.frag?raw";
@@ -40,6 +42,9 @@ export const toLastPlaces = (last: LastPixels, { width, height }: TextureSource)
     Number.isFinite(end) ? end / (i % 2 === 0 ? width : height) : Math.sign(end) * FAR,
   );
 
+/** Like the `TexturePool`, but its textures are far finer than the 256 steps of 8 bits. */
+const FINE_POOL = new TexturePoolClass({ format: "rgba16float" });
+
 const NO_LAST_PIXELS: LastPixels = [-Infinity, -Infinity, Infinity, Infinity];
 /** Further away than any pixel, for a shader. */
 const FAR = 1e6;
@@ -68,14 +73,23 @@ export class Blurred {
    * whatever is beyond it, so that nothing fades there. With `within`, only what lies within `input` is blurred right, which
    * is less work, and it has to be read with `blurred_picture.frag`: `size` is that of its pixels. A narrow blur has
    * no need of it.
+   *
+   * With `fine`, it is drawn in floats, if the graphics card can, for whoever enlarges small differences. Give the texture back
+   * to the `pool` that it is from.
    */
   draw(
     filterManager: FilterSystem,
     input: Texture,
     radius: number,
     origin: Point,
-    { last = NO_LAST_PIXELS, within = false }: { last?: LastPixels; within?: boolean } = {},
-  ): { texture: Texture; margin: [x: number, y: number]; size: number } {
+    {
+      last = NO_LAST_PIXELS,
+      within = false,
+      fine = false,
+    }: { last?: LastPixels; within?: boolean; fine?: boolean } = {},
+  ): { texture: Texture; margin: [x: number, y: number]; size: number; pool: TexturePoolClass } {
+    const { gl } = filterManager.renderer as WebGLRenderer;
+    const pool = fine && gl.getExtension("EXT_color_buffer_float") ? FINE_POOL : TexturePool;
     const { mostAtFullSize, mostSamples, step, enlarging } = within
       ? READ_SMOOTHLY
       : READ_AS_IT_IS;
@@ -106,7 +120,7 @@ export class Blurred {
     let before: number[] = margin;
     const next = (scale: number, x: number, y: number, count: number) => {
       // PixiJS 8.21 changed how a texture of another size is asked for, and this works before and after.
-      const drawn = TexturePool.getSameSizeTexture({
+      const drawn = pool.getSameSizeTexture({
         width,
         height,
         source: { _resolution: 1 / scale },
@@ -126,7 +140,7 @@ export class Blurred {
             ) as LastPixels);
       uniforms.uLast = toLastPlaces(ends, source);
       filterManager.applyFilter(this.filter, texture, drawn, true);
-      if (texture !== input) TexturePool.returnTexture(texture);
+      if (texture !== input) pool.returnTexture(texture);
       texture = drawn;
       before = [0, 0];
     };
@@ -139,7 +153,7 @@ export class Blurred {
     }
     if (samples > 1 || smaller === 1) next(smaller, 1, 0, samples);
     if (samples > 1) next(smaller, 0, 1, samples);
-    return { texture, margin, size: smaller };
+    return { texture, margin, size: smaller, pool };
   }
 
   destroy(): void {

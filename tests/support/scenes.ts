@@ -509,6 +509,15 @@ export const REFERENCE_SCENES: Record<string, SceneRequest> = {
   }),
   "drip-dark": sceneOf("drip", { meltDark: true, threshold: 0.3, length: 60, columnWidth: 8 }),
   "drip-threads": sceneOf("drip", { columnWidth: 1, length: 60 }),
+  "engraving-banknote": sceneOf("engraving", {
+    spacing: 5,
+    angle: 15,
+    curve: 2.5,
+    crossThreshold: 0.35,
+    color: "#1c4b34",
+    paperColor: "#e8e4c9",
+  }),
+  "engraving-transparent": sceneOf("engraving", { pictureColors: true, transparent: true }),
   "feedback-moved": onWay("feedback"),
   "feedback-away": {
     ...sceneOf("feedback", { zoom: 0.9, turn: 8, hueShift: 15, front: true }),
@@ -600,6 +609,8 @@ export const OTHER_VALUES: Record<string, [type: string, fields: object]> = {
     { pictureColors: true, background: "colour", backgroundColor: "#0f0f4b" },
   ],
   "edges, soft": ["edges", { soft: true, thickness: 6 }],
+  "engraving, in the colours of the picture": ["engraving", { pictureColors: true }],
+  "engraving, without paper": ["engraving", { transparent: true, color: "#ff0fc3" }],
   "strobe, pink": ["strobe", { color: "#ff0fc3" }],
   "strobe, negative": ["strobe", { mode: "negative" }],
   "strobe, transparent": ["strobe", { mode: "transparent" }],
@@ -700,6 +711,8 @@ export const GRIDS: Record<string, object> = {
   bayer_dithering: { pixelSize: 10 },
   crosses: { gridSize: 10, crossSize: 8, lineThickness: 2 },
   drip: { length: 15, columnWidth: 8, angle: 70 },
+  // Lines that bend far move by what the shader rounds, which is seen at their edges.
+  engraving: { spacing: 5, curve: 0.5 },
   halftone: {},
   hlines: { distance: 10, thickness: 3 },
   hnoise: { noiseSize: 20, lineThickness: 5, strength: 0.5 },
@@ -2383,6 +2396,46 @@ const vhsScenes: Record<string, SceneRequest> = {
   "vhs, the band stands still": band(0, 7.3),
 };
 
+const PLAIN = { spacing: 10, angle: 0, curve: 0, contrast: 1, crossLines: false };
+const WHITE = asAddress(paintTwoColours([255, 255, 255], [255, 255, 255]));
+const BLACK = asAddress(paintTwoColours([0, 0, 0], [0, 0, 0]));
+const engraving = (fields: object, picture = TEST_PICTURE, layer: object = {}): SceneRequest => ({
+  layers: [{ picture, ...layer, shaders: [{ type: "engraving", ...fields }] }],
+});
+/** What a signal can give, for white and black. */
+export const ODD_ENGRAVINGS: Record<string, object> = {
+  "the defaults": {},
+  "the most curve": { curve: 4 },
+  "the other way": { curve: -4 },
+  "all at 0": { spacing: 0, angle: 0, curve: 0, contrast: 0, crossThreshold: 0 },
+  "all below 0": { spacing: -5, angle: -400, curve: -1, contrast: -1, crossThreshold: -1 },
+  "far too much": { spacing: 1e6, angle: 1e4, curve: 1e6, contrast: 1e6, crossThreshold: 9 },
+};
+const engravings: Record<string, SceneRequest> = {
+  ...Object.fromEntries(
+    Object.entries(ODD_ENGRAVINGS).flatMap(([name, fields]) => [
+      [`engraving of white, ${name}`, engraving(fields, WHITE)],
+      [`engraving of black, ${name}`, engraving(fields, BLACK)],
+      [`engraving, ${name}`, engraving(fields)],
+    ]),
+  ),
+  "engraving of greys": engraving(PLAIN, MASK_PICTURE),
+  "engraving of greys, crossed": engraving({ ...PLAIN, crossLines: true, crossThreshold: 0.3 }, MASK_PICTURE),
+  "engraving of greys, bent": engraving({ ...PLAIN, curve: 1 }, MASK_PICTURE),
+  "engraving of greys, closer than pixels": engraving({ ...PLAIN, spacing: 1 }, MASK_PICTURE),
+  "engraving of one grey": engraving(PLAIN, FLAT_GREY),
+  "engraving of one grey, upright": engraving({ ...PLAIN, angle: 90 }, FLAT_GREY),
+  "engraving of one grey, closer than pixels": engraving({ ...PLAIN, spacing: 0.5 }, FLAT_GREY),
+  "engraving of one grey, a high threshold": engraving({ ...PLAIN, crossLines: true, crossThreshold: 0.6 }, FLAT_GREY),
+  "engraving of one grey, a low threshold": engraving({ ...PLAIN, crossLines: true, crossThreshold: 0.4 }, FLAT_GREY),
+  "engraving of light and dark": engraving(PLAIN, LIGHT_AND_DARK),
+  "engraving of light and dark, bent": engraving({ ...PLAIN, curve: 1 }, LIGHT_AND_DARK),
+  "engraving of light and dark, bent the other way": engraving({ ...PLAIN, curve: -1 }, LIGHT_AND_DARK),
+  "engraving, on white": engraving({ curve: 2 }, FLAT_PICTURE),
+  "engraving, on nothing": engraving({ curve: 2, transparent: true }, FLAT_PICTURE),
+  "engraving, of a half transparent layer": engraving({ curve: 2 }, HALF_TRANSPARENT_PICTURE, { scale: 0.5 }),
+};
+
 /** On a layer of 150 x 100 pixels in the middle. */
 const xerox = (fields: object, { time, moments, seed, modulators, ...layer }: any = {}): SceneRequest => ({
   layers: [{ picture: TEST_PICTURE, scale: 0.5, ...layer, shaders: [{ type: "xerox", ...fields }] }],
@@ -2438,6 +2491,7 @@ const xeroxes: Record<string, SceneRequest> = {
 
 export const CHECK_SCENES: Record<string, SceneRequest> = {
   ...xeroxes,
+  ...engravings,
   ...feedbacks,
   ...drips,
   ...edgesScenes,

@@ -44,6 +44,7 @@ const FIRST_FIELDS: Record<string, string> = {
   drip: `${SHADER} threshold length columnWidth unevenness angle meltDark`,
   vhs: `${SHADER} colourBleed wobble trackingSize trackingSpeed noise softness`,
   datamosh: `${SHADER} blockSize strength healing threshold`,
+  engraving: `${SHADER} spacing angle curve contrast crossLines crossThreshold color pictureColors paperColor transparent`,
   feedback: `${SHADER} zoom turn shiftX shiftY panX panY amount hueShift front through`,
   edges: `${SHADER} threshold smoothing thickness color pictureColors background backgroundColor soft`,
   xerox: `${SHADER} generations exposure drag toner dirt paperColor inkColor transparentPaper newDirt`,

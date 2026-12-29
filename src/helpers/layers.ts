@@ -45,7 +45,8 @@ export type ShaderType =
   | "datamosh"
   | "feedback"
   | "edges"
-  | "xerox";
+  | "xerox"
+  | "engraving";
 export type ModulatorType = "lfo" | "random" | "ring" | "compressor";
 
 export const AVAILABLE_LAYERS: LayerType[] = ["background", "video", "camera"];
@@ -96,6 +97,7 @@ export const AVAILABLE_SHADERS: ShaderType[] = [
   "feedback",
   "edges",
   "xerox",
+  "engraving",
 ];
 export const AVAILABLE_MODULATORS: ModulatorType[] = [
   "lfo",
@@ -140,6 +142,7 @@ export const CATEGORIZED_SHADERS: Record<string, ShaderType[]> = {
     "vhs",
     "edges",
     "xerox",
+    "engraving",
   ],
   keying: ["chroma", "luma_key", "movement_extraction", "mask_to", "mask_from"],
 };

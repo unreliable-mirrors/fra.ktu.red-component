@@ -41,6 +41,7 @@ import {
   NO_DRAGS,
   NO_FEEDBACKS,
   NO_MOVEMENTS,
+  ODD_ENGRAVINGS,
   ODD_FEEDBACKS,
   OTHER_VALUES,
   PLACED_SHADERS,
@@ -199,6 +200,9 @@ const addsNoLight = (name: string) => {
 /** The colours of a half transparent picture are rounded more, so a few land on the other side of a threshold. */
 const HALF_TRANSPARENT_TOLERANCE = 1200;
 
+/** Half as many shades move the lines of an engraving by up to a fifth of a pixel, so their edges are lighter or darker. */
+const MOVED_EDGES = 0.2 * 128;
+
 const looksTheSameHalfTransparent = (name: string) => {
   const whole = draw(`${name}, colours`);
   const half = {
@@ -206,7 +210,11 @@ const looksTheSameHalfTransparent = (name: string) => {
     pixels: whole.pixels.map((value) => Math.round((value * 128) / 255)),
   };
   expect(
-    differing(half, draw(`${name}, half transparent colours`), 2 * ROUNDING),
+    differing(
+      half,
+      draw(`${name}, half transparent colours`),
+      name.startsWith("engraving") ? MOVED_EDGES : 2 * ROUNDING,
+    ),
   ).toBeLessThanOrEqual(HALF_TRANSPARENT_TOLERANCE);
 };
 
@@ -520,6 +528,112 @@ describe("halftone", () => {
       ).toBeLessThanOrEqual(PIXEL_TOLERANCE);
     });
   }
+});
+
+describe("engraving", () => {
+  /** Of its red, from 0 to 255, in a part of it. */
+  const averageOf = ({ width, pixels }: Picture, [left, top, right, bottom]: number[]): number => {
+    let sum = 0;
+    for (let y = top!; y < bottom!; y++) {
+      for (let x = left!; x < right!; x++) sum += pixels[(y * width + x) * 4]!;
+    }
+    return sum / (bottom! - top!) / (right! - left!);
+  };
+  const redAt = ({ width, pixels }: Picture, x: number, y: number): number => pixels[(y * width + x) * 4]!;
+
+  for (const name in ODD_ENGRAVINGS) {
+    test(`white gives no line, and black is solid ink: ${name}`, () => {
+      for (const [colour, value] of [["white", 255], ["black", 0]] as const) {
+        const { pixels } = draw(`engraving of ${colour}, ${name}`);
+        expect(pixels.filter((one, i) => i % 4 < 3 && one !== value).length).toBe(0);
+      }
+      addsNoLight(`engraving, ${name}`);
+    });
+  }
+
+  for (const how of ["", ", crossed", ", bent", ", closer than pixels"]) {
+    test(`is as light as the picture, with a contrast of 1: greys${how}`, () => {
+      const [greys, lines] = [draw("mask picture"), draw(`engraving of greys${how}`)];
+      for (let left = 0; left < greys.width; left += 50) {
+        const part = [left, 0, left + 50, greys.height];
+        expect(Math.abs(averageOf(lines, part) - averageOf(greys, part))).toBeLessThan(6);
+      }
+    });
+  }
+
+  test("the lines are level at an angle of 0, and upright at 90", () => {
+    const [level, upright] = [draw("engraving of one grey"), draw("engraving of one grey, upright")];
+    let wrong = 0;
+    for (let y = 20; y < 180; y++) {
+      for (let x = 20; x < 280; x++) {
+        wrong += Number(Math.abs(redAt(level, x, y) - redAt(level, 20, y)) > ROUNDING);
+        wrong += Number(Math.abs(redAt(level, x, y) - redAt(level, x, y + 10)) > ROUNDING);
+        wrong += Number(Math.abs(redAt(upright, x, y) - redAt(upright, x, 20)) > ROUNDING);
+        wrong += Number(Math.abs(redAt(upright, x, y) - redAt(upright, x + 10, y)) > ROUNDING);
+      }
+    }
+    expect(wrong).toBe(0);
+    // The middle of a line is in the middle of the scene.
+    expect(redAt(level, 150, 100)).toBe(0);
+    expect(redAt(level, 150, 105)).toBe(255);
+  });
+
+  test("lines closer than a pixel are an even grey, without a pattern", () => {
+    const { pixels } = draw("engraving of one grey, closer than pixels");
+    expect(pixels.filter((value, i) => i % 4 < 3 && Math.abs(value - 128) > ROUNDING).length).toBe(0);
+  });
+
+  test("a second set crosses the first where it is dark enough", () => {
+    const plain = draw("engraving of one grey");
+    expect(differing(plain, draw("engraving of one grey, a high threshold"), 0)).toBe(0);
+    expect(differing(plain, draw("engraving of one grey, a low threshold"), ROUNDING)).toBeGreaterThan(5000);
+  });
+
+  test("lines bend where light meets dark, up or down, and are whole there", () => {
+    /** How far up the line that has its middle at 100 has gone at `x`. */
+    const middleAt = (picture: Picture, x: number): number => {
+      let y = 100;
+      for (let at = 150; at !== x; at += Math.sign(x - at)) {
+        let [sum, ink] = [0, 0];
+        for (let near = Math.round(y) - 4; near <= Math.round(y) + 4; near++) {
+          const dark = 255 - redAt(picture, at, near);
+          sum += dark * (near + 0.5);
+          ink += dark;
+        }
+        expect(ink).toBeGreaterThan(0);
+        y = sum / ink - 0.5;
+      }
+      return y;
+    };
+    const isLevel = middleAt(draw("engraving of light and dark"), 60);
+    const bent = middleAt(draw("engraving of light and dark, bent"), 60);
+    const other = middleAt(draw("engraving of light and dark, bent the other way"), 60);
+    expect(Math.abs(isLevel - 100)).toBeLessThan(1);
+    expect(bent).toBeLessThan(97);
+    expect(other).toBeGreaterThan(103);
+  });
+
+  test("without paper there is the same ink on nothing", () => {
+    const [paper, none] = [draw("engraving, on white"), draw("engraving, on nothing")];
+    const onWhite = {
+      ...none,
+      pixels: none.pixels.map((value, i) => (i % 4 === 3 ? 255 : value + 255 - none.pixels[i | 3]!)),
+    };
+    expect(differing(paper, onWhite, ROUNDING)).toBe(0);
+    expect(none.pixels.some((value, i) => i % 4 === 3 && value === 0)).toBe(true);
+  });
+
+  test("there is paper only where the layer is, as transparent as that", () => {
+    const { width, height, pixels } = draw("engraving, of a half transparent layer");
+    let wrong = 0;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const isInside = x >= 75 && x < 225 && y >= 50 && y < 150;
+        wrong += Number(Math.abs(pixels[(y * width + x) * 4 + 3]! - (isInside ? 128 : 0)) > 1);
+      }
+    }
+    expect(wrong).toBe(0);
+  });
 });
 
 describe("rainbow_halo", () => {

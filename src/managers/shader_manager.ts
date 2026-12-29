@@ -184,6 +184,10 @@ import {
   EdgesShader,
   type EdgesShaderState,
 } from "../layers/shaders/edges/edges_shader.js";
+import {
+  EngravingShader,
+  type EngravingShaderState,
+} from "../layers/shaders/engraving/engraving_shader.js";
 
 export const subscribeToShaderUpdates = (sceneStateId: string) => {
   DataStore.getInstance().setStore(
@@ -538,6 +542,13 @@ export const subscribeToShaderUpdates = (sceneStateId: string) => {
               shaderInstance = new EdgesShader(
                 sceneStateId,
                 shader as EdgesShaderState,
+                sceneStateId + ".shaders",
+              );
+              break;
+            case "engraving":
+              shaderInstance = new EngravingShader(
+                sceneStateId,
+                shader as EngravingShaderState,
                 sceneStateId + ".shaders",
               );
               break;

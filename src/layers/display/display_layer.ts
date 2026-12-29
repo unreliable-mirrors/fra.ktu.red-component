@@ -142,6 +142,10 @@ import {
   type EdgesShaderState,
 } from "../shaders/edges/edges_shader.js";
 import {
+  EngravingShader,
+  type EngravingShaderState,
+} from "../shaders/engraving/engraving_shader.js";
+import {
   StrobeShader,
   type StrobeShaderState,
 } from "../shaders/strobe/strobe_shader.js";
@@ -556,6 +560,13 @@ export abstract class DisplayLayer extends BaseLayer {
             layer = new EdgesShader(
               this.sceneStateId,
               shader as EdgesShaderState,
+              this.sceneStateId + ".layers.!" + this._state.id + ".shaders",
+            );
+            break;
+          case "engraving":
+            layer = new EngravingShader(
+              this.sceneStateId,
+              shader as EngravingShaderState,
               this.sceneStateId + ".layers.!" + this._state.id + ".shaders",
             );
             break;

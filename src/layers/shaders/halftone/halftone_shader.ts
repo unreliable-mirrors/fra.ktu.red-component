@@ -1,5 +1,4 @@
 import {
-  type Application,
   Color,
   type FilterSystem,
   Point,
@@ -7,7 +6,6 @@ import {
   type UniformData,
 } from "pixi.js";
 import { getCount } from "../../../helpers/ids.js";
-import { DataStore } from "../../../ktu/ui/core/data_store.js";
 import { ShaderLayer, type ShaderLayerState } from "../shader_layer.js";
 import fragment from "./halftone_shader.frag?raw";
 
@@ -80,23 +78,5 @@ export class HalftoneShader extends ShaderLayer {
     const middle = this.uniforms.uniforms.uMiddle as Point;
     this.getMiddle(middle);
     middle.set(middle.x - this.start.x, middle.y - this.start.y);
-  }
-
-  /** Puts the middle, as a place in the scene, into `middle`. */
-  private getMiddle(middle: Point): void {
-    const layer = this.getOwnLayer();
-    if (!layer) {
-      const { canvas } = DataStore.getInstance().getStore(
-        "application",
-      ) as Application;
-      middle.set(canvas.width / 2, canvas.height / 2);
-      return;
-    }
-    const { anchor, texture, worldTransform } = layer.mainSprite;
-    middle.set(
-      (0.5 - anchor.x) * texture.orig.width,
-      (0.5 - anchor.y) * texture.orig.height,
-    );
-    worldTransform.apply(middle, middle);
   }
 }
