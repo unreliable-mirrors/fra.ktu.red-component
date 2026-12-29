@@ -221,6 +221,8 @@ export const drawScenes = async <Name extends string>(
   placedCameras: Picture[];
   /** How many textures were made and not let go of again, after each step. */
   textures: Awaited<ReturnType<Page["countTextures"]>>;
+  /** The same for a Rainbow Halo. */
+  haloTextures: Awaited<ReturnType<Page["changeHalo"]>>;
   /** The same for backgrounds, and the colour at a corner of the scene. */
   backgrounds: Awaited<ReturnType<Page["changeBackgrounds"]>>;
   /** Trails over a background with a see-through colour, once nothing else is left. */
@@ -239,6 +241,11 @@ export const drawScenes = async <Name extends string>(
     begin("textures");
     const textures = await page.evaluate(
       (picture) => ((globalThis as any).tests as Page).countTextures(picture),
+      asAddress("image/png", "../pictures/original.png"),
+    );
+    begin("halo textures");
+    const haloTextures = await page.evaluate(
+      (picture) => ((globalThis as any).tests as Page).changeHalo(picture),
       asAddress("image/png", "../pictures/original.png"),
     );
     begin("backgrounds");
@@ -271,6 +278,7 @@ export const drawScenes = async <Name extends string>(
       cameras,
       placedCameras,
       textures,
+      haloTextures,
       backgrounds,
       faded,
       videos,

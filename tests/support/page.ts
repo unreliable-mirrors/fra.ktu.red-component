@@ -475,6 +475,45 @@ const countTextures = async (picture: string) => {
   return seen;
 };
 
+/** How many textures a Rainbow Halo has beyond those that all shaders share, after each step. */
+const changeHalo = async (picture: string) => {
+  const { width, height } = application().canvas;
+  const halo = { ...defaultsOf("rainbow_halo"), id: nextId++ };
+  const scene = {
+    ...emptyScene(width, height),
+    assets: { [picture]: picture },
+    layers: [
+      { ...defaultsOf("video"), id: nextId++, imageHash: picture, shaders: [halo] },
+    ],
+  };
+  store.setStore(SCENE, scene);
+  await until("the picture", () => {
+    showFrame();
+    return layers().every(hasPicture);
+  });
+  showFrames();
+  const seen: Record<string, number> = {};
+  const watch = watchTextures();
+  const step = (name: string, fields: object[]) => {
+    for (const some of fields) {
+      Object.assign(halo, some);
+      store.touchIds(`${SCENE}.layers`);
+      store.touchIds(`${SCENE}.layers.!${scene.layers[0]!.id}.shaders`);
+      showFrame();
+    }
+    seen[name] = watch.made.size;
+  };
+  const moving = [...Array(20).keys()];
+  step("as it grows", moving.map((i) => ({ radius: 30 + 5 * i, arms: 10 + i })));
+  step("with a twist", [{ twist: 90 }]);
+  step("as that grows", moving.map((i) => ({ radius: 200 - 8 * i, twist: 9 * i })));
+  store.setStore(`${SCENE}.layers`, []);
+  showFrame();
+  seen.removed = watch.made.size;
+  watch.end();
+  return seen;
+};
+
 /** How many textures a scene with backgrounds makes beyond the one that they share, and the colour at the corner of the scene, after each step. */
 const changeBackgrounds = async () => {
   const { width, height } = application().canvas;
@@ -816,6 +855,7 @@ const page = {
   cardName,
   countTextures,
   changeBackgrounds,
+  changeHalo,
   chooseCameras,
   placeCamera,
   readCameras,

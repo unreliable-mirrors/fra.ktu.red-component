@@ -67,6 +67,7 @@ const {
   cameras,
   placedCameras,
   textures,
+  haloTextures,
   backgrounds,
   faded,
   videos,
@@ -626,6 +627,15 @@ describe("rainbow_halo", () => {
       expect(movedBy(arms, 180)).toBeGreaterThan(movedBy(arms, 30) * 1.5);
     });
   }
+
+  test("makes textures only once, for a twist, and frees them", () => {
+    expect(haloTextures).toEqual({
+      "as it grows": 0,
+      "with a twist": 3,
+      "as that grows": 3,
+      removed: 0,
+    });
+  });
 
   test("swirls the other way with a twist below 0", () => {
     const hues = aroundDisc(32, 90);
